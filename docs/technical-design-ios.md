@@ -194,7 +194,9 @@ First migration, two new tables:
 
 Second migration, columns on `Settings` next to `notifyEnabled` (the master
 switch): `notifyEpisodes`, `notifyMovies`, `notifyPremieresOnly` and
-`notifyWatchlist` ("Which shows": off is watching only, on adds the watchlist).
+`notifyWatchlist` ("Which shows": off is watching only, on adds the watchlist),
+plus `notifyHour` (0 to 23, default 18), `notifyTimeZone` (nullable; no alerts
+until the app has sent it) and `notifiedOn` (nullable, see Scheduling).
 Additive `ADD COLUMN`s with defaults: read the generated SQL, since
 `NOT NULL DEFAULT` can rebuild the table in SQLite (back up first either way).
 
@@ -219,26 +221,44 @@ and dates are bound as `Date`, never as epoch milliseconds.
 
 ### Scheduling
 
-A second Vercel cron in `vercel.json`, once a day at 23:00 UTC: 18:00 in New
-York in winter, 19:00 in summer. The Hobby plan allows several cron jobs as
-long as each runs at most daily, and starts them at some point within the hour,
-which here never crosses into another Eastern day. Vercel is moving cron jobs to
-a feature called Schedules, so check its docs when building this.
+Each account picks the hour its alerts arrive, 18:00 to start with, in the
+phone's time zone. An hourly job, a few minutes past each hour, calls
+`GET /api/cron/notify`, which handles the accounts whose hour has come.
 
-Alternatives, and why not:
+- **Vercel Schedules, not Cron Jobs.** On the free Hobby plan a cron job may run
+  only once a day, but Schedules, their replacement, may run every 15 minutes,
+  starting within a 15-minute window. So an hourly run costs nothing extra, and
+  the picker offers whole hours only. This comes from Vercel's limits page as
+  quoted by a search on 22 December 2026, not from a trial: confirm it, and how
+  the call is authenticated, at the start of phase 5. The daily refresh stays as
+  it is. If an hourly run turns out not to be possible, fall back to one fixed
+  evening run and leave the picker out.
+- **"Is it past their hour, and not done today?"**, never "is it their hour?", so
+  a late or skipped run still sends. "Today" is the date in the account's time
+  zone. The run claims the account by writing that date to `notifiedOn` with a
+  conditional update, then works through what is new.
+- **Once a day means once, even if more turns up.** Without `notifiedOn`, a phone
+  in Los Angeles set to 18:00 would get a second alert at 21:00, when the Eastern
+  date changes and tomorrow's episodes count as aired. They wait for the next
+  day's alert.
+- **The time zone** is an IANA name (`Europe/Paris`, never an offset, so clock
+  changes are handled). The app sends it when it registers the device and again
+  whenever it changes. The service rejects a name `Intl.DateTimeFormat` doesn't
+  accept, and an hour that isn't a whole number from 0 to 23.
+- **Changing the hour** takes effect the same day if that day's alert hasn't gone
+  out yet, otherwise the next day.
 
-- **Straight after the 06:00 UTC refresh.** That is 01:00 or 02:00 in New York,
-  before most of that day's episodes can be watched.
-- **An hourly GitHub Actions schedule.** GitHub disables schedules in a public
-  repository after 60 days without activity. A finished app is exactly that
-  repository, and the symptom would be silence.
-- **An hour each person picks.** Needs a sub-daily schedule (Vercel Pro) and a
-  time zone per account, for an audience of one. If it is ever wanted, the job
-  must ask "is it past their hour, and not sent yet?" rather than "is it their
-  hour?", so a late run still sends.
+A morning hour means the alert can come before the episode airs that evening,
+since TMDB gives only a date. "New today" is still true, which is another reason
+for that wording. When the Eastern date isn't the account's own (an early hour in
+Europe, or a look-back after a failed run), the copy names the date instead.
+
+Not used: an hourly GitHub Actions schedule. GitHub disables schedules in a public
+repository after 60 days without activity. A finished app is exactly that
+repository, and the symptom would be silence.
 
 `GET /api/cron/notify` checks `CRON_SECRET` exactly as the refresh route does
-(Vercel's cron sends a `GET`), and joins the route-gates allow-list.
+(the schedule is declared with `GET`), and joins the route-gates allow-list.
 
 ### Claiming and retrying
 
@@ -284,8 +304,8 @@ better mistake.
 ## 4. The iOS app
 
 - **Targets**: iOS 26+ (Liquid Glass, current SwiftUI). iPhone only, portrait
-  first. Dark appearance forced. Before phase 3, check that the owner's iPhone
-  runs it and their Mac runs a matching Xcode.
+  first. Dark appearance forced. The owner's iPhone (iOS 27) and Xcode
+  ran a blank test app together on 22 December 2026.
 - **Structure**: one Xcode project under `ios/` in this repository, so a pull
   request can change an endpoint and its client together. CI keeps running
   web checks only. iOS builds, installs and later TestFlight uploads happen
@@ -362,7 +382,7 @@ additive, migrated on Turso before the merge that uses them.
    swipe and back gestures are tried.
 4. **Parity**: write endpoints and the screens in the scope's list, except push.
 5. **Paid membership, TestFlight, push**: a TestFlight build first, then the
-   migrations, the notify query, sender, second daily cron, notification
+   migrations, the notify query, sender, hourly schedule, notification
    actions, preferences UI.
 6. **Polish**: haptics, empty states, accessibility pass, app icon. A week of
    daily use against the success criteria.

@@ -69,7 +69,7 @@ needs the paid one, so it comes last.
 6. **Search**: shows and movies, add to watchlist, add to a list.
 7. **Lists**: view, create, edit, add/remove, together-list ticks.
 8. **Discover**: the swipe deck, Pick for tonight, dismiss.
-9. **Push notifications**: once a day in the evening, one per show with new
+9. **Push notifications**: once a day at an hour you pick, one per show with new
    episodes and one per watchlist movie out on digital. "Mark watched" is
    offered only when it can mean one thing: a single new episode, with nothing
    earlier left to watch. Preferences in Settings, with a test button.
@@ -88,7 +88,7 @@ Rare or account-level, and each already has a working web screen:
 
 - Widgets, Live Activities, a Share extension, iPad and Mac layouts, offline
   writes. Each is a reasonable follow-up once the app exists.
-- A daily digest, and choosing the hour notifications arrive.
+- A daily digest.
 - Android.
 - Any change to what the web app does, beyond the API and push work the iOS
   app needs.
@@ -109,7 +109,8 @@ Rare or account-level, and each already has a working web screen:
    right.
 2. **Watching hero**: full-bleed backdrop, as on the web.
 3. **Fonts**: Inter Tight for titles, SF Pro for body text.
-4. **Notification timing**: once a day at a fixed evening hour, one per show.
+4. **Notification timing**: once a day at an hour picked in the app's settings
+   (18:00 to start with, in the phone's time zone), one per show.
    No digest in the first version. TMDB gives a date and no time, so the copy
    says "new today", never "is out".
 5. **Movie releases**: digital only, in the Settings country.
