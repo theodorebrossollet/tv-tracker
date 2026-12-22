@@ -81,12 +81,16 @@ model User {
 /// which matters more here than usual, because a lost code has no recovery
 /// path at all.
 model Session {
-  /// SHA-256 of the opaque token in the cookie, same reasoning as `codeHash`.
+  /// SHA-256 of the opaque token in the cookie or the iPhone app, same reasoning as `codeHash`.
   id String @id
 
   userId    String
   expiresAt DateTime
   createdAt DateTime @default(now())
+
+  /// "web" or "ios": where the session was issued. Null for sessions older than
+  /// the column. A label only; what a session may do never depends on it.
+  client String?
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 

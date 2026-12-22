@@ -22,15 +22,21 @@ const APP_DIR = fileURLToPath(new URL("../src/app", import.meta.url));
  *
  * `login/` is the sign-in flow itself — gating it would lock everyone out. The
  * cron route is machine-facing and authorises with CRON_SECRET instead, in its
- * own `isAuthorized`.
+ * own `isAuthorized`. The API's login is the same thing as the login page: there
+ * is no session yet.
  */
 const UNGATED = [
+  "api/v1/auth/login/route.ts",
   "api/cron/refresh-episodes/route.ts",
   "login/code/page.tsx",
   "login/page.tsx",
 ];
 
 const GATES = ["requireSession", "requireOnboardedSession"];
+
+/** The API takes a bearer token and nothing else: a cookie gate is a bug. */
+const API_DIR = "api/v1/";
+const API_GATE = "requireApiSession(";
 
 /** Every page and route handler under src/app, as paths relative to it. */
 async function findRouteFiles(dir = APP_DIR, prefix = ""): Promise<string[]> {
@@ -69,12 +75,30 @@ describe("every route is gated or deliberately open", () => {
       if (UNGATED.includes(file)) continue;
 
       const source = await readFile(join(APP_DIR, file), "utf8");
-      if (!GATES.some((gate) => source.includes(gate))) ungated.push(file);
+      const gates = file.startsWith(API_DIR) ? [API_GATE] : GATES;
+      if (!gates.some((gate) => source.includes(gate))) ungated.push(file);
     }
 
     // Named in the failure rather than counted, so the message says which file
     // to go and look at.
     expect(ungated).toEqual([]);
+  });
+
+  it("never lets an API route near the cookie, or skip the shared wrapper", async () => {
+    const files = (await findRouteFiles()).filter((f) => f.startsWith(API_DIR));
+    expect(files).toContain("api/v1/me/route.ts");
+
+    for (const file of files) {
+      const source = await readFile(join(APP_DIR, file), "utf8");
+      for (const name of [...GATES, "getSession", "next/headers", "cookie"]) {
+        expect(source, `${file} mentions ${name}`).not.toContain(name);
+      }
+      // `apiRoute` is what sets `no-store` and shapes errors.
+      expect(source, file).toMatch(
+        /export const (GET|POST|PUT|PATCH|DELETE) = apiRoute\(/,
+      );
+      expect(source, file).not.toMatch(/export (async )?function/);
+    }
   });
 
   it("keeps the allow-list honest", async () => {

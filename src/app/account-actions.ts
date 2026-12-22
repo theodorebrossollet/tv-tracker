@@ -63,7 +63,7 @@ export async function loginWithPassword(
   nickname: string,
   password: string,
 ): Promise<ActionResult> {
-  const result = await accounts.loginWithPassword(nickname, password);
+  const result = await accounts.loginWithPassword(nickname, password, "web");
   if (!result.ok) return toActionResult(result);
 
   await setSessionCookie(result.token);

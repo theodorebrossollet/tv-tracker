@@ -6,6 +6,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
 
+import { ApiError } from "@/lib/api/error";
 import { prisma } from "@/lib/prisma";
 
 // Session handling for v2 accounts. See docs/technical-design-v2.md sections 2
@@ -69,6 +70,9 @@ export interface SessionContext {
   };
 }
 
+/** Where a session was issued. A label: it grants and refuses nothing. */
+export type SessionClient = "web" | "ios";
+
 /** Onboarding is finished only when both credentials exist. */
 export function isOnboarded(user: SessionContext["user"]): boolean {
   return user.nickname !== null && user.hasPassword;
@@ -77,9 +81,12 @@ export function isOnboarded(user: SessionContext["user"]): boolean {
 /**
  * Creates a session row and returns its token, the only time the token exists
  * on this side. Sets no cookie: the web's half is `setSessionCookie`, and the
- * iPhone app will keep the token itself.
+ * iPhone app keeps the token itself.
  */
-export async function issueSession(userId: string): Promise<string> {
+export async function issueSession(
+  userId: string,
+  client: SessionClient,
+): Promise<string> {
   // The caller carries the token; the database stores only its hash. A dump of
   // the database therefore yields no usable session, mirroring `codeHash`.
   const token = randomBytes(32).toString("hex");
@@ -88,6 +95,7 @@ export async function issueSession(userId: string): Promise<string> {
     data: {
       id: sha256(token),
       userId,
+      client,
       expiresAt: new Date(Date.now() + SESSION_TTL_MS),
     },
   });
@@ -119,11 +127,11 @@ export async function setSessionCookie(token: string): Promise<void> {
 
 /** Both halves at once: issues a session and sets its cookie. */
 export async function createSession(userId: string): Promise<void> {
-  await setSessionCookie(await issueSession(userId));
+  await setSessionCookie(await issueSession(userId, "web"));
 }
 
 /**
- * Reads the current session, or null.
+ * Reads the browser's current session from its cookie, or null.
  *
  * Memoized per request with React's `cache` because a page and the action it
  * posts to both want it, and every call would otherwise be another round trip.
@@ -134,8 +142,15 @@ export const getSession = cache(async function getSession(): Promise<SessionCont
   const store = await cookies();
   const token = store.get(SESSION_COOKIE)?.value;
 
-  if (!token) return null;
+  return token ? findSession(token) : null;
+});
 
+/**
+ * The live session a token belongs to, or null, sliding its expiry forward.
+ * Shared by the cookie and the bearer header, so a session is judged the same
+ * way whichever one carried it.
+ */
+async function findSession(token: string): Promise<SessionContext | null> {
   const session = await prisma.session.findUnique({
     where: { id: sha256(token) },
     select: {
@@ -170,7 +185,7 @@ export const getSession = cache(async function getSession(): Promise<SessionCont
     // from an action, or serialised into a client component by accident.
     user: { ...user, hasPassword: passwordHash !== null },
   };
-});
+}
 
 /**
  * Requires a valid session, redirecting to /login otherwise.
@@ -200,6 +215,36 @@ export async function requireSession(): Promise<SessionContext> {
 export async function requireOnboardedSession(): Promise<SessionContext> {
   const session = await requireSession();
   if (!isOnboarded(session.user)) redirect("/welcome");
+
+  return session;
+}
+
+/** What `issueSession` hands out: 32 random bytes in hex. */
+const BEARER = /^Bearer ([0-9a-f]{64})$/i;
+
+/**
+ * Requires a valid session from the `Authorization: Bearer` header, for every
+ * `/api/v1` route: the header twin of `requireOnboardedSession`.
+ *
+ * Throws an `ApiError`, which `apiRoute` turns into a response, where the web's
+ * gates redirect.
+ *
+ * **It must never fall back to the cookie.** A browser attaches the cookie to a
+ * request another site triggers, and never this header. That difference is the
+ * API's whole defence against cross-site requests, since route handlers get
+ * none of the origin check Next gives server actions.
+ */
+export async function requireApiSession(
+  request: Request,
+): Promise<SessionContext> {
+  const token = BEARER.exec(request.headers.get("authorization") ?? "")?.[1];
+  // One answer for a missing, malformed, unknown and expired token.
+  const session = token ? await findSession(token.toLowerCase()) : null;
+  if (!session) throw new ApiError("signed_out", "Please sign in again.");
+
+  if (!isOnboarded(session.user)) {
+    throw new ApiError("onboarding", "Finish setting up your account on the web.");
+  }
 
   return session;
 }

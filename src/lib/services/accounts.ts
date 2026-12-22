@@ -6,7 +6,12 @@ import {
   toServiceFailure,
   type ServiceResult,
 } from "@/lib/action-result";
-import { hashCode, issueSession, type SessionContext } from "@/lib/auth";
+import {
+  hashCode,
+  issueSession,
+  type SessionClient,
+  type SessionContext,
+} from "@/lib/auth";
 import {
   describeWait,
   FAILURE_THRESHOLD,
@@ -140,7 +145,8 @@ export async function loginWithCode(
       }));
     }
 
-    const token = await issueSession(user.id);
+    // Always the web: recovering an account and choosing a password stay there.
+    const token = await issueSession(user.id, "web");
 
     // The code itself is never logged — see the note in lib/logger.ts about
     // TMDB URLs, which applies with more force to a credential its owner
@@ -166,10 +172,13 @@ export async function loginWithCode(
 /**
  * Everyday sign-in, once an account has finished onboarding. Returns the new
  * session's token, once.
+ *
+ * `client` is the caller saying which one it is, never part of the request.
  */
 export async function loginWithPassword(
   nickname: string,
   password: string,
+  client: SessionClient,
 ): Promise<ServiceResult<{ token: string }>> {
   if (typeof nickname !== "string" || typeof password !== "string") {
     return NO_CREDENTIALS;
@@ -283,13 +292,30 @@ export async function loginWithPassword(
       data: { failedLogins: 0, lockedUntil: null },
     });
 
-    const token = await issueSession(user.id);
-    logger.info("auth.login", { userId: user.id, via: "password" });
+    const token = await issueSession(user.id, client);
+    logger.info("auth.login", { userId: user.id, via: "password", client });
 
     return { ok: true, token };
   } catch (error) {
     return toServiceFailure(error);
   }
+}
+
+/**
+ * Ends one session, the caller's own. Both ids come from the gate. Already gone
+ * is a success: signed out is what was asked for.
+ */
+export async function signOut({
+  sessionId,
+  user,
+}: SessionContext): Promise<ServiceResult> {
+  try {
+    await prisma.session.deleteMany({ where: { id: sessionId, userId: user.id } });
+  } catch (error) {
+    return toServiceFailure(error);
+  }
+
+  return { ok: true };
 }
 
 /**

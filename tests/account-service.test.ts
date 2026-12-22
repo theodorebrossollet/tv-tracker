@@ -118,7 +118,7 @@ afterEach(() => {
 
 describe("account services", () => {
   it("a sign-in returns a working token and leaves the cookie alone", async () => {
-    const byPassword = await service.loginWithPassword(" Theo ", PASSWORD);
+    const byPassword = await service.loginWithPassword(" Theo ", PASSWORD, "web");
     expect(byPassword).toEqual({
       ok: true,
       token: expect.stringMatching(/^[0-9a-f]{64}$/),
@@ -168,10 +168,10 @@ describe("account services", () => {
     for (const bad of NOT_TEXT) {
       expect(await service.loginWithCode(bad)).toEqual(NO_CODE);
       expect(await service.changePassword(ME, bad, NEW_PASSWORD)).toEqual(NO_CODE);
-      expect(await service.loginWithPassword(bad, PASSWORD)).toEqual(
+      expect(await service.loginWithPassword(bad, PASSWORD, "web")).toEqual(
         NO_CREDENTIALS,
       );
-      expect(await service.loginWithPassword("theo", bad)).toEqual(
+      expect(await service.loginWithPassword("theo", bad, "web")).toEqual(
         NO_CREDENTIALS,
       );
       expect(await service.completeOnboarding(FRESH, bad, PASSWORD)).toEqual(
@@ -191,8 +191,8 @@ describe("account services", () => {
 
     expect(await service.loginWithCode("  ")).toEqual(NO_CODE);
     expect(await service.changePassword(ME, "  ", NEW_PASSWORD)).toEqual(NO_CODE);
-    expect(await service.loginWithPassword(" ", PASSWORD)).toEqual(NO_CREDENTIALS);
-    expect(await service.loginWithPassword("theo", "")).toEqual(NO_CREDENTIALS);
+    expect(await service.loginWithPassword(" ", PASSWORD, "web")).toEqual(NO_CREDENTIALS);
+    expect(await service.loginWithPassword("theo", "", "web")).toEqual(NO_CREDENTIALS);
     for (const result of [
       await service.completeOnboarding(FRESH, "a/b", PASSWORD),
       await service.completeOnboarding(FRESH, "Newbie", "short"),
@@ -222,7 +222,7 @@ describe("account services", () => {
       ["theo", "x".repeat(PASSWORD_MAX + 1)],
       ["x".repeat(500), PASSWORD],
     ]) {
-      expect(await service.loginWithPassword(nickname, password)).toEqual(
+      expect(await service.loginWithPassword(nickname, password, "web")).toEqual(
         WRONG_CREDENTIALS,
       );
     }
@@ -241,7 +241,7 @@ describe("account services", () => {
         lockedUntil: new Date(Date.now() + 60_000),
       },
     });
-    expect(await service.loginWithPassword("theo", PASSWORD)).toEqual(limited);
+    expect(await service.loginWithPassword("theo", PASSWORD, "web")).toEqual(limited);
 
     // The other refusal: the lock is free, but another attempt claims it first.
     await prisma.user.update({
@@ -249,7 +249,7 @@ describe("account services", () => {
       data: { lockedUntil: null },
     });
     vi.spyOn(prisma.user, "updateMany").mockResolvedValueOnce({ count: 0 });
-    expect(await service.loginWithPassword("theo", PASSWORD)).toEqual(limited);
+    expect(await service.loginWithPassword("theo", PASSWORD, "web")).toEqual(limited);
   });
 
   it("not_allowed: a taken nickname, or an account already set up", async () => {
@@ -274,7 +274,7 @@ describe("account services", () => {
 
     for (const result of [
       await service.loginWithCode(CODE),
-      await service.loginWithPassword("theo", PASSWORD),
+      await service.loginWithPassword("theo", PASSWORD, "web"),
       await service.signOutEverywhere("me"),
       await service.completeOnboarding(FRESH, "Newbie", PASSWORD),
       await service.changePassword(ME, CODE, NEW_PASSWORD),

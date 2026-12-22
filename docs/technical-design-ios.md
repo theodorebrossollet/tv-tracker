@@ -2,8 +2,7 @@
 
 Based on `docs/scope-ios.md`; read that first. This covers what the iOS app
 needs from the server, how the app is put together, and how push works. It is
-a plan, not a description of code: only phase 1 has begun (section 6 says how
-far). Reviewed against the code on 22 December 2026.
+a plan, not a description of code: section 6 says how much is built. Reviewed against the code on 22 December 2026.
 
 ## 1. Architecture
 
@@ -165,8 +164,10 @@ Rules carried over:
   `components/show-more-link.tsx`, a server module; it moves to `lib/` so a
   route handler doesn't import from `components/`).
 - **Errors**: `{ error: { code, message } }` with an HTTP status. A
-  service result's `code` picks the status. For a read that throws, the
-  `SCHEMA_MISMATCH` digest maps to `503` + `code: "updating"`, and the app
+  service result's `code` picks the status; `signed_out` (401) and `onboarding`
+  (403) are the gate's own. `401` is only ever "this session is over", so a
+  wrong password is a `403`. A read that throws goes through the same
+  `toServiceFailure`, so a late migration maps to `503` + `code: "updating"`, and the app
   shows "The app is being updated" rather than a generic failure.
 - **Versioning**: `/api/v1`. Installed builds linger up to 90 days, so a
   breaking change gets `/v2` beside `/v1`, not an edit to `/v1`.
@@ -381,6 +382,9 @@ additive, migrated on Turso before the merge that uses them.
    with the smallest (ratings). The web suite stays green throughout. Done.
 2. **API, read side + auth**: `requireApiSession`, login/logout/me, the read
    endpoints, fixtures, gate and isolation tests. `Session.client` migration.
+   One pull request each: sign-in and `me` (with the migration); Watching and
+   Library; the show page; the movie page; search, Discover, lists and the
+   settings options.
 3. **iOS skeleton on the phone**: project, sign-in, Watching read-only, installed
    from Xcode with the free account. This proves signing early, and is where the
    swipe and back gestures are tried.
@@ -396,8 +400,9 @@ additive, migrated on Turso before the merge that uses them.
 The planning and the building are done in separate sessions, so nothing needed
 here should live only in a conversation.
 
-- **Phase 1 is done**: every write is in `lib/services`. Phase 2 is next and
-  waits for the owner's go-ahead; there is no `/api/v1` and no `ios/`.
+- **Phase 1 is done**: every write is in `lib/services`. **Phase 2 has begun**:
+  login, logout, `me` and what every handler shares (`lib/api`) exist. Watching
+  and Library are next, and wait for the owner's go-ahead. There is no `ios/`.
 - **Read first**: `AGENTS.md`, `docs/scope-ios.md`, this doc, then the design canvas.
   The canvas is private: ask the owner for the link or for exported screens.
   Artwork, titles and numbers on it are placeholders.
