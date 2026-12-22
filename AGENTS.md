@@ -78,8 +78,8 @@ src/lib/          prisma, tmdb (server-only), auth, queries, shows, format, logg
                   their coded twins for services, ServiceResult and
                   toServiceFailure, and toActionResult, which drops the code),
                   services/ (the writes themselves, one file per action module,
-                  shared with the coming iPhone API; ratings and rewatch so
-                  far, see "Services, in short"),
+                  shared with the coming iPhone API; ratings, rewatch and
+                  Discover so far, see "Services, in short"),
                   up-next (what the show page says when nothing aired is left
                   to watch, and NEXT_UP_QUEUE — which lives here rather than
                   beside its card for the reason below),
@@ -142,8 +142,8 @@ tests/            vitest
 Services, in short: a write's body lives in `src/lib/services/<area>.ts` as a
 function of `userId` plus the raw arguments, so the web and the iPhone app's API
 (`docs/technical-design-ios.md`, section 2) share one implementation. Being
-moved one action module at a time; ratings and rewatch are done, the rest still
-hold their own bodies. Rules:
+moved one action module at a time; ratings, rewatch and Discover are done, the
+rest still hold their own bodies. Rules:
 
 - A service has NO gate: it trusts `userId`, so a caller passes only what a
   `require*` gate returned. The action keeps the gate and the `revalidatePath`,
@@ -240,7 +240,8 @@ and `show-header`'s `runNumber`/`startOver` props. Rules:
 Discover, in short: `/discover` (the sparkle tab in the tab bar) is a
 swipe deck of suggestions seeded from what you've watched and rated. Code:
 `lib/discover.ts` (deck building), `lib/discover-types.ts`, `lib/swipe.ts`,
-`components/discover-*.tsx`, writes in `src/app/discover-actions.ts`. Rules:
+`components/discover-*.tsx`, writes and card details in
+`src/lib/services/discover.ts`, called by `src/app/discover-actions.ts`. Rules:
 
 - Seeds: titles you rated >= 8, the newest 10 by `watchedAt`. With fewer than
   3 there are no recommendations, but the deck still deals your own titles.

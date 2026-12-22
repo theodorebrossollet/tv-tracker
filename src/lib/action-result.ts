@@ -51,15 +51,19 @@ export interface ServiceFailure {
   error: string;
 }
 
-/** What a write in `lib/services` returns. */
-export type ServiceResult = { ok: true } | ServiceFailure;
+/** What a function in `lib/services` returns; `Data` is what a success adds. */
+export type ServiceResult<Data extends object = object> =
+  | ({ ok: true } & Data)
+  | ServiceFailure;
 
 /**
  * A service result as a server action returns it: the same answer without the
  * code, which nothing in the browser reads.
  */
-export function toActionResult(result: ServiceResult): ActionResult {
-  return result.ok ? { ok: true } : { ok: false, error: result.error };
+export function toActionResult<Data extends object>(
+  result: ServiceResult<Data>,
+): ({ ok: true } & Data) | { ok: false; error: string } {
+  return result.ok ? result : { ok: false, error: result.error };
 }
 
 /**
