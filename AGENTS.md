@@ -236,9 +236,8 @@ swipe deck of suggestions seeded from what you've watched and rated. Code:
   is appended to the seed for a new set and starts the deck over. Anything
   that reads the pool must go through it, not `.slice`.
 - "Pick for tonight" (✓ on one of your own cards) draws from your watchlist
-  (watchlist movies and shows) unless a list is picked. With a list picked it
-  draws from that list's unwatched titles, minus movies set to
-  `not_interested` and shows you've stopped, and recommendations are off.
+  (watchlist movies and shows). Filters are `kind`, `short` ("Under 2h") and
+  `shuffle` (`parseDeckFilters`); there is no list filter.
 - A card's streaming line is its flatrate services in the saved country, for
   shows and movies alike (`loadCardDetails`); a failed lookup drops the line, not
   the card.
