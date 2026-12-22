@@ -1,0 +1,31 @@
+{
+  "results": [
+    {
+      "kind": "show",
+      "id": "603",
+      "title": "Harbour Lights",
+      "posterUrl": "https://image.tmdb.org/t/p/w185/s.jpg",
+      "year": "2021",
+      "status": "watching",
+      "onList": true
+    },
+    {
+      "kind": "movie",
+      "id": "603",
+      "title": "Low Tide",
+      "posterUrl": null,
+      "year": "2019",
+      "status": "watched",
+      "onList": true
+    },
+    {
+      "kind": "movie",
+      "id": "9",
+      "title": "High Tide",
+      "posterUrl": null,
+      "year": null,
+      "status": null,
+      "onList": false
+    }
+  ]
+}

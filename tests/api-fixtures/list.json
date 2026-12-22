@@ -1,0 +1,45 @@
+{
+  "id": "personal",
+  "name": "Rainy days",
+  "trackSeparately": false,
+  "toWatch": [
+    {
+      "itemId": "p2",
+      "kind": "movie",
+      "id": "604",
+      "title": "Slack Water",
+      "posterUrl": "https://image.tmdb.org/t/p/w342/poster-604.jpg",
+      "year": "2019",
+      "status": "watchlist",
+      "finished": false,
+      "ticked": false,
+      "rating": null
+    }
+  ],
+  "watched": [
+    {
+      "itemId": "p3",
+      "kind": "show",
+      "id": "603",
+      "title": "Harbour Lights",
+      "posterUrl": "https://image.tmdb.org/t/p/w342/poster-603.jpg",
+      "year": null,
+      "status": "watching",
+      "finished": true,
+      "ticked": false,
+      "rating": 7.5
+    },
+    {
+      "itemId": "p1",
+      "kind": "movie",
+      "id": "603",
+      "title": "Low Tide",
+      "posterUrl": "https://image.tmdb.org/t/p/w342/poster-603.jpg",
+      "year": "2019",
+      "status": "watched",
+      "finished": false,
+      "ticked": false,
+      "rating": 9
+    }
+  ]
+}

@@ -3,7 +3,7 @@ import "server-only";
 import { toServiceFailure, type ServiceResult } from "@/lib/action-result";
 import { ApiError, type ApiErrorCode } from "@/lib/api/error";
 import type { ApiErrorBody } from "@/lib/api/types";
-import { logger } from "@/lib/logger";
+import { describeError, logger } from "@/lib/logger";
 
 // What every `/api/v1` route handler shares: JSON out, one error shape, one log
 // line, and never a cached response. See docs/technical-design-ios.md, section 2.
@@ -78,6 +78,38 @@ export function unwrap<Data extends object>(
   if (!result.ok) throw fromFailure(result);
 
   return result;
+}
+
+/**
+ * Two parts of one response that can fail apart: a lost one is null, and logged
+ * as `event`. Losing both throws, as a failed read does.
+ */
+export async function eitherOf<A, B>(
+  event: string,
+  first: Promise<A>,
+  second: Promise<B>,
+): Promise<[A | null, B | null]> {
+  const [a, b] = await Promise.allSettled([first, second]);
+  if (a.status === "rejected" && b.status === "rejected") throw a.reason;
+
+  for (const part of [a, b]) {
+    if (part.status === "rejected") logger.warn(event, describeError(part.reason));
+  }
+
+  return [
+    a.status === "fulfilled" ? a.value : null,
+    b.status === "fulfilled" ? b.value : null,
+  ];
+}
+
+/** `?kind=`: one of the two, or undefined for both. */
+export function kindFrom(params: URLSearchParams): "movie" | "show" | undefined {
+  const kind = params.get("kind");
+  if (kind === null || kind === "movie" || kind === "show") {
+    return kind ?? undefined;
+  }
+
+  throw new ApiError("invalid", "Choose movies or shows.");
 }
 
 /**
