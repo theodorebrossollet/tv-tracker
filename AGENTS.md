@@ -81,11 +81,14 @@ src/lib/          prisma, tmdb (server-only), auth, queries, shows, format, logg
                   services/ (the writes themselves, one file per area, shared
                   with the coming iPhone API, see "Services, in short"),
                   api/ (what `/api/v1` handlers share: route.ts, error.ts,
-                  shape.ts (query results to responses) and types.ts, the
+                  shape.ts (query results to responses), shows.ts (the id
+                  check the show routes share) and types.ts, the
                   contract; see "The API, in short"),
                   revalidate (revalidateShowViews, after any write),
-                  up-next (what the show page says when nothing aired is left
-                  to watch, and NEXT_UP_QUEUE — which lives here rather than
+                  availability (whereToWatch: which country to show, and where
+                  else your services have it),
+                  up-next (showUpNext: what to watch next, or what to say when
+                  nothing aired is left to watch; and NEXT_UP_QUEUE — which lives here rather than
                   beside its card for the reason below),
                   movies (movie cache + NEW_MOVIES_PER_HOUR), movie-status
                   (movie status transitions), library-type (Library's `type`),

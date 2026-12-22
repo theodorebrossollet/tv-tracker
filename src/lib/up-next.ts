@@ -23,7 +23,8 @@
  * already resolved. See AGENTS.md.
  */
 
-import { hasSeriesEnded } from "@/lib/format";
+import { episodeCode } from "@/lib/episode-code";
+import { formatAirDate, hasSeriesEnded } from "@/lib/format";
 
 /**
  * How many unwatched episodes the Next-up card is given to rotate through.
@@ -240,6 +241,63 @@ export function upNextState({
         detail: episodeLine(next),
         icon: "check",
       };
+}
+
+interface EpisodeLike {
+  seasonNumber: number;
+  episodeNumber: number;
+  name: string | null;
+  airDate: Date | null;
+  aired: boolean;
+  watched: boolean;
+}
+
+/**
+ * Where a show stands: what to watch now, what comes next, and what to say
+ * when there is nothing to watch. From a `getShowDetail` result; shared by the
+ * show page and the API.
+ */
+export function showUpNext<Episode extends EpisodeLike>(show: {
+  showStatus: string | null;
+  seasons: Array<SeasonProgress & { episodes: Episode[] }>;
+}) {
+  const episodes = show.seasons.flatMap((season) => season.episodes);
+
+  // Seasons are sorted and episodes ordered within them, so the first unaired
+  // one is the next to come — whether or not TMDB has dated it. The undated
+  // ones matter: they are what tells "you're up to date with season 2, the
+  // rest isn't scheduled" apart from "season 2 is over".
+  const nextUnaired = episodes.find((episode) => !episode.aired) ?? null;
+
+  return {
+    /** The next episodes to watch, up to `NEXT_UP_QUEUE`. */
+    queue: episodes
+      .filter((episode) => episode.aired && !episode.watched)
+      .slice(0, NEXT_UP_QUEUE),
+    nextUnaired,
+    /**
+     * The next one that has actually been *scheduled*, which is the only kind
+     * the header can promise a date for.
+     */
+    nextScheduled:
+      episodes.find(
+        (episode): episode is Episode & { airDate: Date } =>
+          !episode.aired && episode.airDate !== null,
+      ) ?? null,
+    /** Only for when `queue` is empty; every case is in `upNextState`. */
+    state: upNextState({
+      showStatus: show.showStatus,
+      seasons: show.seasons,
+      next: nextUnaired && {
+        seasonNumber: nextUnaired.seasonNumber,
+        code: episodeCode(nextUnaired.seasonNumber, nextUnaired.episodeNumber),
+        name: nextUnaired.name,
+        date: nextUnaired.airDate
+          ? formatAirDate(nextUnaired.airDate.toISOString())
+          : null,
+      },
+    }),
+  };
 }
 
 /**

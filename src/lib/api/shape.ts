@@ -1,17 +1,30 @@
 import type {
   LibraryMovie,
   LibraryShow,
+  ShowEpisode,
+  ShowResponse,
+  StreamingService,
   UpcomingMovie as ApiUpcomingMovie,
   UpcomingSection as ApiUpcomingSection,
   WatchingShow,
+  WatchOptionsResponse,
 } from "@/lib/api/types";
-import { relativeAirDate } from "@/lib/format";
+import type { whereToWatch } from "@/lib/availability";
+import { countdownTo, relativeAirDate, showMetaLine } from "@/lib/format";
 import { backdropUrl, posterUrl } from "@/lib/images";
 import type {
+  getShowDetail,
   MovieSummary,
+  TitleListMembership,
   TrackedShowSummary,
   UpcomingEpisode,
 } from "@/lib/queries";
+import { coverageText } from "@/lib/ratings";
+import { showResetHistoryOf } from "@/lib/rewatch";
+import { seasonFrom } from "@/lib/show-tabs";
+import { statusTargets } from "@/lib/status-transitions";
+import type { CountryAvailability, WatchProvider } from "@/lib/tmdb";
+import { currentSeason, showUpNext } from "@/lib/up-next";
 import {
   groupLabel,
   groupRows,
@@ -110,5 +123,156 @@ export function toLibraryMovie(movie: MovieSummary): LibraryMovie {
     runtime: movie.runtime,
     watchedAt: movie.watchedAt?.toISOString() ?? null,
     rating: movie.rating,
+  };
+}
+
+type ShowDetail = NonNullable<Awaited<ReturnType<typeof getShowDetail>>>;
+
+function toEpisode(
+  episode: ShowDetail["seasons"][number]["episodes"][number],
+): ShowEpisode {
+  return {
+    id: episode.id,
+    seasonNumber: episode.seasonNumber,
+    episodeNumber: episode.episodeNumber,
+    name: episode.name,
+    overview: episode.overview,
+    runtime: episode.runtime,
+    airDate: episode.airDate?.toISOString() ?? null,
+    aired: episode.aired,
+    watched: episode.watched,
+    rating: episode.rating,
+  };
+}
+
+/** `requestedSeason` is the query's, unchecked: `seasonFrom` settles it. */
+export function toShow(
+  show: ShowDetail,
+  lists: TitleListMembership[] | null,
+  requestedSeason: string | undefined,
+): ShowResponse {
+  const { queue, nextUnaired, nextScheduled, state } = showUpNext(show);
+  const nextEpisode = queue.at(0) ?? null;
+  const seasonNumber = seasonFrom(
+    { season: requestedSeason },
+    show.seasons.map((entry) => entry.seasonNumber),
+    currentSeason(show.seasons, nextEpisode?.seasonNumber),
+  );
+  const season = show.seasons.find(
+    (entry) => entry.seasonNumber === seasonNumber,
+  );
+
+  return {
+    id: show.id,
+    name: show.name,
+    backdropUrl: backdropUrl(show.backdropPath, "w1280"),
+    posterUrl: posterUrl(show.posterPath, "w500"),
+    metaLine: showMetaLine(show),
+    overview: show.overview,
+    network: show.network,
+    genres: show.genres,
+    refreshedAt: show.lastSynced.toISOString(),
+
+    status: show.status,
+    statusTargets: statusTargets(show.status),
+    airedCount: show.airedCount,
+    watchedCount: show.watchedCount,
+    fullyWatched: show.finished,
+    ratingAverage: show.ratingAverage,
+    ratingCoverage: coverageText(
+      show.ratedCount,
+      show.watchedEpisodeCount,
+      "show",
+    ),
+
+    runNumber: show.pastRuns && show.runNumber,
+    pastRuns:
+      show.pastRuns?.map((run) => ({
+        runNumber: run.runNumber,
+        firstWatchedAt: run.firstWatchedAt?.toISOString() ?? null,
+        lastWatchedAt: run.lastWatchedAt?.toISOString() ?? null,
+        episodeCount: run.episodeCount,
+        ratingAverage: run.ratingAverage,
+      })) ?? null,
+    canStartOver: show.watchedCount > 0,
+    resetHistory: showResetHistoryOf(show),
+    lists:
+      lists?.map(({ listId, name, onList, itemId }) => ({
+        listId,
+        name,
+        onList,
+        itemId,
+      })) ?? null,
+
+    nextAiring: nextScheduled && {
+      seasonNumber: nextScheduled.seasonNumber,
+      episodeNumber: nextScheduled.episodeNumber,
+      airDate: nextScheduled.airDate.toISOString(),
+    },
+    nextEpisode: nextEpisode && toEpisode(nextEpisode),
+    caughtUp: nextEpisode
+      ? null
+      : {
+          icon: state.icon,
+          label: state.label,
+          title: state.title,
+          detail: state.detail,
+          // To the episode the card describes, not the next one with a date.
+          countdown: nextUnaired?.airDate
+            ? countdownTo(nextUnaired.airDate.toISOString())
+            : null,
+        },
+
+    seasons: show.seasons.map((entry) => ({
+      seasonNumber: entry.seasonNumber,
+      airedCount: entry.airedCount,
+      watchedCount: entry.watchedCount,
+      allWatched: entry.allWatched,
+    })),
+    season: season
+      ? {
+          seasonNumber: season.seasonNumber,
+          ratingAverage: season.ratingAverage,
+          ratingCoverage: coverageText(
+            season.ratedCount,
+            season.watchedEpisodeCount,
+            "season",
+          ),
+          episodes: season.episodes.map(toEpisode),
+        }
+      : null,
+  };
+}
+
+const toService = (provider: WatchProvider): StreamingService => ({
+  id: provider.id,
+  name: provider.name,
+  logoUrl: posterUrl(provider.logoPath, "w185"),
+});
+
+export function toWatchOptions({
+  selected,
+  options,
+  homeUnavailable,
+  elsewhere,
+}: ReturnType<typeof whereToWatch<CountryAvailability>>): WatchOptionsResponse {
+  return {
+    selected: selected && {
+      code: selected.code,
+      name: selected.name,
+      link: selected.link,
+      stream: selected.flatrate.map(toService),
+      free: selected.free.map(toService),
+      rent: selected.rent.map(toService),
+      buy: selected.buy.map(toService),
+    },
+    countries: options,
+    // With nothing available anywhere, `selected: null` has said it.
+    homeUnavailable: selected && homeUnavailable,
+    elsewhere: elsewhere.map(({ code, name, providers }) => ({
+      code,
+      name,
+      services: providers.map(toService),
+    })),
   };
 }

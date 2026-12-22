@@ -123,8 +123,8 @@ Swift:
 |---|---|
 | `GET /api/v1/watching` | `getShowBuckets`, `splitHero`, upcoming episodes, `lib/upcoming-movies.ts` |
 | `GET /api/v1/library?type=` | `getShowBuckets`, `getMovieBuckets` (Watchlist and Archive together: one query answers both; `type` is required) |
-| `GET /api/v1/shows/:id` | `getShowDetail` (which calls `ensureShowCached`), `getListsForTitle` |
-| `GET /api/v1/shows/:id/watch` | `getWatchProviders`, `getWatchRegions`, `pickCountry`, `findAlternateCountries` |
+| `GET /api/v1/shows/:id?season=` | `getShowDetail` (which calls `ensureShowCached`), `showUpNext`, `getListsForTitle` |
+| `GET /api/v1/shows/:id/watch?country=` | `getWatchProviders`, `getWatchRegions`, `whereToWatch` |
 | `GET /api/v1/shows/:id/about` | `getShowTrailer`, `getSeasonTrailers` |
 | `GET /api/v1/movies/:id` | `getMovieDetail`, `getListsForTitle` |
 | `GET /api/v1/movies/:id/extras` | `getMovieExtras`, `getMovieWatchProviders`, `getWatchRegions` |
@@ -139,6 +139,14 @@ The TMDB-backed extras have their own endpoints for the reason the show page
 fetches them per tab: they are slow, soft (a failure drops the section, never
 the page), and most visits never look at them. Pull-to-refresh on a show is a
 write, `POST /api/v1/shows/:id/refresh`, over `refreshShow` and its cooldown.
+
+A show arrives with every season's counts but one season's episodes, as on the
+web: a daily soap has over 10,000 episodes, more than a response may hold. The
+app asks again with `?season=` when another is picked. An unknown season or
+country gets the usual one, and the response names which it is: TMDB drops both,
+and a saved screen may still ask for it. When TMDB is down, `watch` and `about`
+are errors (`502`), so the app can say so and offer to try again. Ask for them
+after the show itself, not beside it: all three fetch a show nobody has opened yet.
 
 Writes are small verbs on resources: `PUT`/`DELETE
 /api/v1/episodes/:id/watched`, `PUT /api/v1/shows/:id/seasons/:n/watched`,
@@ -405,8 +413,8 @@ The planning and the building are done in separate sessions, so nothing needed
 here should live only in a conversation.
 
 - **Phase 1 is done**: every write is in `lib/services`. **Phase 2 has begun**:
-  login, logout, `me`, Watching, Library and what every handler shares
-  (`lib/api`) exist. The show page is next, and waits for the owner's go-ahead. There is no `ios/`.
+  login, logout, `me`, Watching, Library, the show page and what every handler
+  shares (`lib/api`) exist. The movie page is next, and waits for the owner's go-ahead. There is no `ios/`.
 - **Read first**: `AGENTS.md`, `docs/scope-ios.md`, this doc, then the design canvas.
   The canvas is private: ask the owner for the link or for exported screens.
   Artwork, titles and numbers on it are placeholders.

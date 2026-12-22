@@ -29,16 +29,11 @@ import {
 } from "@/lib/format";
 import { episodeCode } from "@/lib/episode-code";
 import { requireOnboardedSession } from "@/lib/auth";
-import {
-  coveredAtHome,
-  findAlternateCountries,
-  parseProviderIds,
-} from "@/lib/alternate-countries";
+import { whereToWatch } from "@/lib/availability";
 import { coverageText } from "@/lib/ratings";
 import { getListsForTitle, getShowDetail } from "@/lib/queries";
-import { pickCountry } from "@/lib/pick-country";
 import { seasonFrom, tabFrom } from "@/lib/show-tabs";
-import { NEXT_UP_QUEUE, currentSeason, upNextState } from "@/lib/up-next";
+import { currentSeason, showUpNext } from "@/lib/up-next";
 import { showResetHistoryOf } from "@/lib/rewatch";
 import { isTmdbShowId } from "@/lib/show-id";
 import { describeError, logger } from "@/lib/logger";
@@ -168,46 +163,30 @@ export default async function ShowPage({
 
   const allEpisodes = show.seasons.flatMap((entry) => entry.episodes);
 
-  // Seasons are sorted and episodes ordered within them, so the first unaired
-  // one is the next to come — whether or not TMDB has dated it. The undated
-  // ones matter: they are what tells "you're up to date with season 2, the
-  // rest isn't scheduled" apart from "season 2 is over".
-  const nextUnaired = allEpisodes.find((episode) => !episode.aired) ?? null;
+  const { queue, nextUnaired, nextScheduled, state: upNext } = showUpNext(show);
 
-  // The next one that has actually been *scheduled*, which is the only kind
-  // the header can promise a date for.
-  const nextScheduled =
-    allEpisodes.find(
-      (episode) => !episode.aired && episode.airDate !== null,
-    ) ?? null;
-
-  // Presentation, so it stays here: the queue is capped for the payload's sake
-  // and each entry carries a pre-formatted line. What it must *not* do is
-  // decide again what "aired" means.
+  // Presentation, so it stays here: each entry carries a pre-formatted line.
   //
-  // `NEXT_UP_QUEUE` comes from `lib/up-next.ts` and must keep coming from
-  // there. It used to be exported from `next-up-card.tsx`, which is
+  // The queue is capped by `NEXT_UP_QUEUE` in `lib/up-next.ts`, which must keep
+  // living there. It used to be exported from `next-up-card.tsx`, which is
   // `"use client"` — so the bundler handed this Server Component a client
   // reference instead of `8`, `.slice(0, NaN)` returned `[]`, and the Next-up
   // card never rendered for any show, for anyone. Nothing failed: it compiled,
   // type checked, and showed the caught-up card, which is a plausible thing
   // for a show page to say.
-  const unwatchedQueue: NextUpEpisode[] = allEpisodes
-    .filter((episode) => episode.aired && !episode.watched)
-    .slice(0, NEXT_UP_QUEUE)
-    .map((episode) => ({
-      id: episode.id,
-      seasonNumber: episode.seasonNumber,
-      episodeNumber: episode.episodeNumber,
-      name: episode.name,
-      meta: [
-        `Season ${episode.seasonNumber}`,
-        episode.runtime ? formatRuntime(episode.runtime) : null,
-        formatAirDate(episode.airDate?.toISOString() ?? null),
-      ]
-        .filter(Boolean)
-        .join(" · "),
-    }));
+  const unwatchedQueue: NextUpEpisode[] = queue.map((episode) => ({
+    id: episode.id,
+    seasonNumber: episode.seasonNumber,
+    episodeNumber: episode.episodeNumber,
+    name: episode.name,
+    meta: [
+      `Season ${episode.seasonNumber}`,
+      episode.runtime ? formatRuntime(episode.runtime) : null,
+      formatAirDate(episode.airDate?.toISOString() ?? null),
+    ]
+      .filter(Boolean)
+      .join(" · "),
+  }));
 
   // The queue and the season pills answer one question — which aired episodes
   // are unwatched — from one array, so they cannot disagree. They did, for the
@@ -287,43 +266,19 @@ export default async function ShowPage({
     }
   }
 
-  const nameFor = (code: string) =>
-    regions.find((region) => region.code === code)?.name ?? code;
-
-  const hasSettingsCountry = countries.some(
-    (country) => country.code === settings.country,
-  );
-  const selectedCountry = pickCountry(
-    countries,
-    params_.country,
-    settings.country,
-  );
-  const countryOptions = countries.map((country) => ({
-    code: country.code,
-    name: nameFor(country.code),
-  }));
-
-  // Measured against the settings country, NOT `selectedCountry`. The country
-  // switcher is a browsing affordance — "do I already have this at home"
-  // doesn't change when you peek at another region, and keying off the browsed
-  // country got it wrong both ways: peeking at GB while living in FR listed FR
-  // itself as somewhere to VPN to, and a show with no FR listing at all fell
-  // back to some arbitrary first country whose coverage then suppressed the
-  // section entirely. Undefined when no country is set, which yields nothing.
-  const homeCountry = settings.country ?? undefined;
-  const providerIds = parseProviderIds(settings.providerIds);
-  const alternateCountries = coveredAtHome(countries, providerIds, homeCountry)
-    ? []
-    : findAlternateCountries(countries, providerIds, homeCountry);
+  const {
+    selected: selectedCountry,
+    options: countryOptions,
+    homeUnavailable,
+    elsewhere: alternateCountries,
+  } = whereToWatch(countries, regions, settings, params_.country);
 
   const altCountryLimit = limitFrom(
     params_,
     ALT_COUNTRY_PARAM,
     ALT_COUNTRY_PAGE_SIZE,
   );
-  const shownAlternateCountries = alternateCountries
-    .slice(0, altCountryLimit)
-    .map((country) => ({ ...country, name: nameFor(country.code) }));
+  const shownAlternateCountries = alternateCountries.slice(0, altCountryLimit);
 
   // The show-wide trailer first, then any season that has one of its own.
   const trailerOptions: TrailerOption[] = [
@@ -353,30 +308,9 @@ export default async function ShowPage({
           nextScheduled.seasonNumber,
           nextScheduled.episodeNumber,
         ),
-        // Safe: `nextScheduled` is only matched when it carries a date.
-        date: nextScheduled.airDate as Date,
+        date: nextScheduled.airDate,
       }
     : null;
-
-  // Which of the nothing-left-to-watch situations this show is in. Every case
-  // is enumerated in `upNextState`; the page only supplies the facts.
-  const upNext = upNextState({
-    showStatus: show.showStatus,
-    seasons: show.seasons,
-    next: nextUnaired
-      ? {
-          seasonNumber: nextUnaired.seasonNumber,
-          code: episodeCode(
-            nextUnaired.seasonNumber,
-            nextUnaired.episodeNumber,
-          ),
-          name: nextUnaired.name,
-          date: nextUnaired.airDate
-            ? formatAirDate(nextUnaired.airDate.toISOString())
-            : null,
-        }
-      : null,
-  });
 
   // `now`, not `Date.now()`: one clock reading per render, and calling an
   // impure function during render is exactly what React's rules forbid.
@@ -486,12 +420,8 @@ export default async function ShowPage({
             <Availability
               selected={selectedCountry}
               options={countryOptions}
-              selectedName={nameFor(selectedCountry.code)}
-              settingsCountryUnavailable={
-                settings.country && !hasSettingsCountry
-                  ? { code: settings.country, name: nameFor(settings.country) }
-                  : null
-              }
+              selectedName={selectedCountry.name}
+              settingsCountryUnavailable={homeUnavailable}
             />
           ) : (
             <p className="rounded-2xl border border-dashed border-border px-5 py-8 text-center text-sm text-muted">

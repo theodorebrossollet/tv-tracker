@@ -1,0 +1,74 @@
+{
+  "selected": {
+    "code": "FR",
+    "name": "France",
+    "link": "https://www.themoviedb.org/tv/100/watch?locale=FR",
+    "stream": [
+      {
+        "id": 9,
+        "name": "Other",
+        "logoUrl": "https://image.tmdb.org/t/p/w185/logo-9.jpg"
+      }
+    ],
+    "free": [
+      {
+        "id": 10,
+        "name": "Freebie",
+        "logoUrl": "https://image.tmdb.org/t/p/w185/logo-10.jpg"
+      }
+    ],
+    "rent": [
+      {
+        "id": 11,
+        "name": "Rentals",
+        "logoUrl": "https://image.tmdb.org/t/p/w185/logo-11.jpg"
+      }
+    ],
+    "buy": [
+      {
+        "id": 12,
+        "name": "Shop",
+        "logoUrl": "https://image.tmdb.org/t/p/w185/logo-12.jpg"
+      }
+    ]
+  },
+  "countries": [
+    {
+      "code": "BE",
+      "name": "Belgium"
+    },
+    {
+      "code": "FR",
+      "name": "France"
+    },
+    {
+      "code": "GB",
+      "name": "GB"
+    }
+  ],
+  "homeUnavailable": null,
+  "elsewhere": [
+    {
+      "code": "BE",
+      "name": "Belgium",
+      "services": [
+        {
+          "id": 8,
+          "name": "Streamly",
+          "logoUrl": "https://image.tmdb.org/t/p/w185/logo-8.jpg"
+        }
+      ]
+    },
+    {
+      "code": "GB",
+      "name": "GB",
+      "services": [
+        {
+          "id": 8,
+          "name": "Streamly",
+          "logoUrl": "https://image.tmdb.org/t/p/w185/logo-8.jpg"
+        }
+      ]
+    }
+  ]
+}
