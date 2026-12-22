@@ -48,8 +48,9 @@ export type NicknameCheck =
  * invisible character is a poor introduction to an app they cannot recover an
  * account for.
  */
-export function validateNickname(raw: string): NicknameCheck {
-  const nickname = raw.trim();
+export function validateNickname(raw: unknown): NicknameCheck {
+  // Not text is as good as empty: a JSON body can hold anything.
+  const nickname = typeof raw === "string" ? raw.trim() : "";
 
   if (!nickname) {
     return { ok: false, error: "Choose a nickname." };

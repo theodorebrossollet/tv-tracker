@@ -75,11 +75,12 @@ export function isOnboarded(user: SessionContext["user"]): boolean {
 }
 
 /**
- * Issues a session and sets its cookie. Only callable from a server action or
- * route handler, because it writes a cookie.
+ * Creates a session row and returns its token, the only time the token exists
+ * on this side. Sets no cookie: the web's half is `setSessionCookie`, and the
+ * iPhone app will keep the token itself.
  */
-export async function createSession(userId: string): Promise<void> {
-  // The cookie carries the token; the database stores only its hash. A dump of
+export async function issueSession(userId: string): Promise<string> {
+  // The caller carries the token; the database stores only its hash. A dump of
   // the database therefore yields no usable session, mirroring `codeHash`.
   const token = randomBytes(32).toString("hex");
 
@@ -91,6 +92,14 @@ export async function createSession(userId: string): Promise<void> {
     },
   });
 
+  return token;
+}
+
+/**
+ * Puts a session's token in the browser's cookie. Only callable from a server
+ * action or route handler, because it writes a cookie.
+ */
+export async function setSessionCookie(token: string): Promise<void> {
   const store = await cookies();
 
   store.set(SESSION_COOKIE, token, {
@@ -106,6 +115,11 @@ export async function createSession(userId: string): Promise<void> {
     path: "/",
     maxAge: COOKIE_MAX_AGE_SECONDS,
   });
+}
+
+/** Both halves at once: issues a session and sets its cookie. */
+export async function createSession(userId: string): Promise<void> {
+  await setSessionCookie(await issueSession(userId));
 }
 
 /**

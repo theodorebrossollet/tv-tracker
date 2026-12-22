@@ -79,7 +79,8 @@ src/lib/          prisma, tmdb (server-only), auth, queries, shows, format, logg
                   toServiceFailure, and toActionResult, which drops the code),
                   services/ (the writes themselves, one file per action module,
                   shared with the coming iPhone API; ratings, rewatch,
-                  Discover and lists so far, see "Services, in short"),
+                  Discover, lists and accounts so far, see "Services, in
+                  short"),
                   up-next (what the show page says when nothing aired is left
                   to watch, and NEXT_UP_QUEUE — which lives here rather than
                   beside its card for the reason below),
@@ -142,8 +143,8 @@ tests/            vitest
 Services, in short: a write's body lives in `src/lib/services/<area>.ts` as a
 function of `userId` plus the raw arguments, so the web and the iPhone app's API
 (`docs/technical-design-ios.md`, section 2) share one implementation. Being
-moved one action module at a time; ratings, rewatch, Discover and lists are
-done, the rest still hold their own bodies. Rules:
+moved one action module at a time; ratings, rewatch, Discover, lists and
+accounts are done; the Library writes in `actions.ts` are left. Rules:
 
 - A service has NO gate: it trusts `userId`, so a caller passes only what a
   `require*` gate returned. The action keeps the gate and the `revalidatePath`,
@@ -152,6 +153,9 @@ done, the rest still hold their own bodies. Rules:
   `userId`, imports `server-only`, and never calls `revalidatePath`.
 - Every refusal carries a `code`. The action drops it with `toActionResult`, so
   the browser gets what it always did.
+- A sign-in service returns the session's raw token; the action puts it in the
+  cookie (`setSessionCookie`) and never returns it. A refusal's code there
+  reveals no more than its sentence: wrong and malformed get the same one.
 
 Movies, in short: Library's `type` param (`?type=movies`, in KNOWN_PARAMS)
 selects Shows or Movies. Movies have their own hourly new-title allowance
