@@ -284,6 +284,36 @@ describe("account services", () => {
   });
 });
 
+describe("signing in before the Session.client migration", () => {
+  // For real, by taking the column away: this happened in production.
+  beforeEach(async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    await prisma.$executeRawUnsafe('ALTER TABLE "Session" DROP COLUMN "client"');
+  });
+  afterEach(async () => {
+    await prisma.$executeRawUnsafe('ALTER TABLE "Session" ADD COLUMN "client" TEXT');
+  });
+
+  it("says updating, and costs nobody their password or sessions", async () => {
+    const state = async () => [
+      await prisma.user.findMany({ orderBy: { id: "asc" } }),
+      await prisma.session.findMany({
+        select: { id: true, userId: true },
+        orderBy: { id: "asc" },
+      }),
+    ];
+    const before = await state();
+
+    for (const result of [
+      await service.loginWithCode(CODE),
+      await service.loginWithPassword("theo", PASSWORD, "web"),
+    ]) {
+      expect(result).toMatchObject({ ok: false, code: "updating" });
+    }
+    expect(await state()).toEqual(before);
+  });
+});
+
 describe("account actions", () => {
   it("never hand the browser a code, on any refusal", async () => {
     for (const result of [

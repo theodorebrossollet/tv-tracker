@@ -79,6 +79,26 @@ export function isOnboarded(user: SessionContext["user"]): boolean {
 }
 
 /**
+ * A new session's token and the row that goes with it, not yet saved. For a
+ * caller that has to write the row together with something else.
+ */
+export function newSession(userId: string, client: SessionClient) {
+  // The caller carries the token; the database stores only its hash. A dump of
+  // the database therefore yields no usable session, mirroring `codeHash`.
+  const token = randomBytes(32).toString("hex");
+
+  return {
+    token,
+    data: {
+      id: sha256(token),
+      userId,
+      client,
+      expiresAt: new Date(Date.now() + SESSION_TTL_MS),
+    },
+  };
+}
+
+/**
  * Creates a session row and returns its token, the only time the token exists
  * on this side. Sets no cookie: the web's half is `setSessionCookie`, and the
  * iPhone app keeps the token itself.
@@ -87,18 +107,9 @@ export async function issueSession(
   userId: string,
   client: SessionClient,
 ): Promise<string> {
-  // The caller carries the token; the database stores only its hash. A dump of
-  // the database therefore yields no usable session, mirroring `codeHash`.
-  const token = randomBytes(32).toString("hex");
+  const { token, data } = newSession(userId, client);
 
-  await prisma.session.create({
-    data: {
-      id: sha256(token),
-      userId,
-      client,
-      expiresAt: new Date(Date.now() + SESSION_TTL_MS),
-    },
-  });
+  await prisma.session.create({ data });
 
   return token;
 }
