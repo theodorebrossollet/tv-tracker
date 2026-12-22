@@ -106,7 +106,8 @@ Rare or account-level, and each already has a working web screen:
 ## Decisions from the review (22 December 2026)
 
 1. **Tab bar**: the system Liquid Glass tab bar, with Search split off to the
-   right.
+   right. It stays visible on every pushed screen (show, movie, list, profile,
+   notification settings); only sheets cover it.
 2. **Watching hero**: full-bleed backdrop, as on the web.
 3. **Fonts**: Inter Tight for titles, SF Pro for body text.
 4. **Notification timing**: once a day at an hour picked in the app's settings

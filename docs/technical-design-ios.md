@@ -326,7 +326,8 @@ better mistake.
 - **Design**: Marquee tokens as a Swift `Color`/`Font` extension generated
   from the design system's `tokens.json`, Inter Tight bundled (OFL) for titles,
   SF Pro for body text, SF Symbols for icons. The tab bar is the system one, with
-  Search in the search role. The app icon is rendered from
+  Search in the search role. Each tab has its own `NavigationStack`, so a pushed
+  screen keeps the bar: never hide it with `.toolbar(.hidden, for: .tabBar)`. The app icon is rendered from
   `scripts/icons/icon-app.svg` (outlined paths, still no `<text>`).
 - **Accessibility**: Dynamic Type through `Font.custom(_:size:relativeTo:)`,
   VoiceOver labels on every icon button, touch areas of at least 44pt even where
@@ -386,6 +387,24 @@ additive, migrated on Turso before the merge that uses them.
    actions, preferences UI.
 6. **Polish**: haptics, empty states, accessibility pass, app icon. A week of
    daily use against the success criteria.
+
+### For whoever builds this
+
+The planning and the building are done in separate sessions, so nothing needed
+here should live only in a conversation.
+
+- **Start with phase 1, ratings first**, once the owner says to start. Nothing
+  has been built: no `lib/services`, no `/api/v1`, no `ios/`.
+- **Read first**: `AGENTS.md`, `docs/scope-ios.md`, this doc, then the design canvas.
+  The canvas is private: ask the owner for the link or for exported screens.
+  Artwork, titles and numbers on it are placeholders.
+- **Settled, not to be reopened**: the scope doc's "Decisions made" and "Decisions
+  from the review".
+- **To confirm on a phone**: the scope doc's "Choices made while drawing", and
+  whether the leading swipe and the back gesture can share the show page (section 4).
+- **To check before building on it**: Vercel Schedules on the free plan (section 3).
+- **Only the owner can do these**: apply migrations on Turso before the merge that
+  needs them, build and install from Xcode, and everything in section 5.
 
 ## 7. Security read (to repeat on each pull request in phases 2 and 5)
 
