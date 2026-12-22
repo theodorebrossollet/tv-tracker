@@ -23,3 +23,12 @@ export function isTmdbShowId(value: string): boolean {
 export function isTmdbMovieId(value: string): boolean {
   return /^\d+$/.test(value);
 }
+
+/**
+ * Episode ids are opaque TMDB ids that only key a database lookup, so type and
+ * length are all there is to check. The type matters: an object passed where
+ * Prisma expects an id is read as a filter.
+ */
+export function isEpisodeId(value: unknown): value is string {
+  return typeof value === "string" && value.length > 0 && value.length <= 64;
+}

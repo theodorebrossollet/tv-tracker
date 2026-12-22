@@ -2,8 +2,8 @@
 
 Based on `docs/scope-ios.md`; read that first. This covers what the iOS app
 needs from the server, how the app is put together, and how push works. It is
-a plan, not a description of code: nothing here exists yet. Reviewed against
-the code on 22 December 2026.
+a plan, not a description of code: only phase 1 has begun (section 6 says how
+far). Reviewed against the code on 22 December 2026.
 
 ## 1. Architecture
 
@@ -58,8 +58,11 @@ Two things have to change in the move, because the API depends on both:
   flattens "the database is behind the code" into one, so the promised
   `503 updating` would be unreachable. Service results gain a `code`
   (`invalid`, `not_found`, `not_allowed`, `limited`, `upstream`, `updating`,
-  `unexpected`), set by `toResult` and by each refusal. It is an additive
-  field: the web goes on showing `error`.
+  `unexpected`), set by `toServiceFailure` and by each refusal. The web goes on
+  showing `error`: a server action drops the code (`toActionResult`), so what
+  reaches the browser is unchanged and the action tests, which compare whole
+  results, stay as they are. `toResult` keeps returning no code, for the modules
+  that haven't moved yet.
 - **Every argument is checked at runtime.** Most actions do this already. These
   rely on their TypeScript types, which a JSON body doesn't respect:
 
@@ -375,7 +378,8 @@ additive, migrated on Turso before the merge that uses them.
 0. **Prep (now)**: this doc, the scope and the design canvas, all three settled.
 1. **Services refactor**: action bodies into `lib/services`, results with codes,
    the missing argument checks. One action module per pull request, starting
-   with the smallest (ratings). The web suite stays green throughout.
+   with the smallest (ratings). The web suite stays green throughout. Done so
+   far: ratings.
 2. **API, read side + auth**: `requireApiSession`, login/logout/me, the read
    endpoints, fixtures, gate and isolation tests. `Session.client` migration.
 3. **iOS skeleton on the phone**: project, sign-in, Watching read-only, installed
@@ -393,8 +397,8 @@ additive, migrated on Turso before the merge that uses them.
 The planning and the building are done in separate sessions, so nothing needed
 here should live only in a conversation.
 
-- **Start with phase 1, ratings first**, once the owner says to start. Nothing
-  has been built: no `lib/services`, no `/api/v1`, no `ios/`.
+- **Phase 1 is under way**, one module at a time, each waiting for the owner's
+  go-ahead. `lib/services` holds ratings; there is no `/api/v1` and no `ios/`.
 - **Read first**: `AGENTS.md`, `docs/scope-ios.md`, this doc, then the design canvas.
   The canvas is private: ask the owner for the link or for exported screens.
   Artwork, titles and numbers on it are placeholders.
