@@ -5,14 +5,23 @@ import SwiftUI
 struct WatchingHero<Header: View>: View {
     let show: WatchingShow
     let topInset: CGFloat
+    let open: @MainActor () -> Void
     @ViewBuilder let header: Header
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             header
-            Spacer(minLength: 176)
-            details
-                .accessibilityElement(children: .combine)
+            // Everything under the header opens the show; the header has the
+            // profile menu, which must keep its own taps.
+            Button(action: open) {
+                VStack(alignment: .leading, spacing: 0) {
+                    Spacer(minLength: 186)
+                    details
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
         }
         .padding(.horizontal, 16)
         .padding(.top, topInset + 12)
@@ -44,7 +53,7 @@ struct WatchingHero<Header: View>: View {
                 if let next = show.nextEpisode {
                     Text("·").foregroundStyle(Theme.foreground.opacity(0.5))
                         .accessibilityHidden(true)
-                    Text(Format.episode(next)).foregroundStyle(Theme.foreground.opacity(0.8))
+                    Text(Format.episode(next.seasonNumber, next.episodeNumber)).foregroundStyle(Theme.foreground.opacity(0.8))
                 }
             }
             .font(.caption.weight(.semibold))

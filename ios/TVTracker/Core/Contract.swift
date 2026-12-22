@@ -61,7 +61,20 @@ struct NextEpisode: Decodable, Sendable {
     let runtime: Int?
 }
 
-struct WatchingShow: Decodable, Sendable, Identifiable {
+/// How far through the episodes that are out.
+protocol WatchProgress {
+    var airedCount: Int { get }
+    var watchedCount: Int { get }
+}
+
+extension WatchProgress {
+    /// 0 to 1.
+    var progress: Double {
+        airedCount > 0 ? min(1, Double(watchedCount) / Double(airedCount)) : 0
+    }
+}
+
+struct WatchingShow: Decodable, Sendable, Identifiable, WatchProgress {
     let id: String
     let name: String
     let status: TrackStatus
@@ -71,10 +84,6 @@ struct WatchingShow: Decodable, Sendable, Identifiable {
     let nextEpisode: NextEpisode?
     let heroUrl: URL?
     let thumbnailUrl: URL?
-
-    var progress: Double {
-        airedCount > 0 ? min(1, Double(watchedCount) / Double(airedCount)) : 0
-    }
 }
 
 struct UpcomingRow: Decodable, Sendable, Identifiable {
@@ -121,6 +130,37 @@ struct WatchingResponse: Decodable, Sendable {
     let continueWatching: [WatchingShow]
     let upcoming: [UpcomingSection]
     let upcomingMovies: [UpcomingMovie]
+}
+
+struct ShowEpisode: Decodable, Sendable, Identifiable {
+    let id: String
+    let seasonNumber: Int
+    let episodeNumber: Int
+    let name: String?
+    /// Minutes.
+    let runtime: Int?
+    /// Air date; null when none is announced.
+    let airDate: Date?
+    /// Out already. One that isn't can't be marked watched.
+    let aired: Bool
+    let watched: Bool
+}
+
+/// The parts of the show page the app uses so far. The API sends more.
+struct ShowResponse: Decodable, Sendable, WatchProgress {
+    struct Season: Decodable, Sendable {
+        let seasonNumber: Int
+        let episodes: [ShowEpisode]
+    }
+
+    let id: String
+    let name: String
+    let backdropUrl: URL?
+    let metaLine: String?
+    let airedCount: Int
+    let watchedCount: Int
+    /// The season being watched. Null for a show with no episodes.
+    let season: Season?
 }
 
 extension JSONDecoder {

@@ -14,6 +14,10 @@ struct FormattingTests {
         #expect(Format.runtime(95) == "1h 35m")
     }
 
+    @Test func episodes() {
+        #expect(Format.episode(2, 7) == "S2 · E7")
+    }
+
     @Test func initials() {
         #expect(Format.initials("robin") == "R")
         #expect(Format.initials("Robin van Dale") == "RD")

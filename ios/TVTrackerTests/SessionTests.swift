@@ -103,6 +103,21 @@ struct SessionTests {
                 == "Bearer old-token")
     }
 
+    @Test func eachShowHasItsOwnAddressAndSavedCopy() async throws {
+        let show = try fixture("show")
+        FakeServer.answer = { _ in (200, show) }
+        let store = ScreenStore<ShowResponse>("shows/100", session: session())
+
+        await store.load()
+
+        #expect(store.screen?.id == "100")
+        #expect(
+            FakeServer.requests.first?.url?.absoluteString
+                == "https://example.test/api/v1/shows/100")
+        #expect(cache.read("shows/100")?.data == show)
+        #expect(cache.read("shows/200") == nil)
+    }
+
     @Test func theSavedCopyShowsWhileOffline() async throws {
         cache.write(try fixture("watching"), for: "watching")
         FakeServer.answer = { _ in throw URLError(.notConnectedToInternet) }

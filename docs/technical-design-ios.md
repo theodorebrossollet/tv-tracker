@@ -351,7 +351,9 @@ better mistake.
 - **Design**: Marquee tokens in `Views/Theme.swift`, by hand from
   `src/app/globals.css` (a dozen colours; a web test checks the two agree), Inter Tight bundled (OFL) for titles,
   SF Pro for body text, SF Symbols for icons. The tab bar is the system one, with
-  Search in the search role. Each tab has its own `NavigationStack`, so a pushed
+  Search in the search role. iOS 27 moved that tab in with the others, so
+  `.tabViewSearchActivation(.searchTabSelection)` asks for its own circle back
+  (to confirm on the phone). Each tab has its own `NavigationStack`, so a pushed
   screen keeps the bar: never hide it with `.toolbar(.hidden, for: .tabBar)`. The app icon is rendered from
   `scripts/icons/icon-app.svg` (outlined paths, still no `<text>`).
 - **Accessibility**: Dynamic Type through `Font.custom(_:size:relativeTo:)`,
@@ -360,7 +362,8 @@ better mistake.
   to swipe-to-mark, as on the web.
 - **Swipe to mark** is a leading swipe action. On the show page it shares a
   direction with iOS 26's back gesture, which can start anywhere on the screen,
-  and nothing found so far says which wins. Try it on a phone in phase 3; if
+  and nothing found so far says which wins. `ShowView` is there to try it: its
+  ticks are drawn, not saved, until phase 4 brings the writes. If
   they fight, the show page keeps only the check button and the swipe stays on
   Watching, which has nothing to go back to.
 
@@ -424,8 +427,9 @@ here should live only in a conversation.
 - **Phase 1 is done**: every write is in `lib/services`. **Phase 2 is done**:
   sign-in and every read in section 2's table exist, on what every handler
   shares (`lib/api`). **Phase 3 has begun**: `ios/` has the project, sign-in, the
-  tab bar and Watching, read-only. Trying swipe to mark against the back gesture,
-  which needs a pushed show page, is the rest of it. No write endpoint until phase 4.
+  tab bar and Watching, read-only, confirmed on the owner's iPhone, and a first
+  show page (`ShowView`) to try swipe to mark against the back gesture. What is
+  left is the owner's answer on that. No write endpoint until phase 4.
 - **Read first**: `AGENTS.md`, `docs/scope-ios.md`, this doc, then the design canvas.
   The canvas is private: ask the owner for the link or for exported screens.
   Artwork, titles and numbers on it are placeholders.
