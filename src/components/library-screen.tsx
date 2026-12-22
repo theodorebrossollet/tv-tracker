@@ -12,6 +12,7 @@ import { splitByRelease } from "@/lib/movie-status";
 import type { LibraryType } from "@/lib/library-type";
 import type { MovieBuckets, ShowBuckets } from "@/lib/queries";
 import type { ViewMode } from "@/lib/view-mode";
+import { splitByAired } from "@/lib/watching";
 
 export type LibrarySegment = "watchlist" | "archive";
 
@@ -109,10 +110,7 @@ function ShowsView({
   const limit = (param: string) =>
     limitFrom(searchParams, param, LIBRARY_PAGE_SIZE);
 
-  // Shows with nothing aired can't be started, so they sit apart from the
-  // ones that can.
-  const readyToWatch = watchlist.filter((show) => show.airedCount > 0);
-  const notOutYet = watchlist.filter((show) => show.airedCount === 0);
+  const { ready: readyToWatch, notOutYet } = splitByAired(watchlist);
 
   return (
     <>

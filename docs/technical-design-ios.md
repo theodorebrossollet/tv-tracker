@@ -122,7 +122,7 @@ Swift:
 | Endpoint | Built from |
 |---|---|
 | `GET /api/v1/watching` | `getShowBuckets`, `splitHero`, upcoming episodes, `lib/upcoming-movies.ts` |
-| `GET /api/v1/library?type=` | `getShowBuckets`, `getMovieBuckets` (Watchlist and Archive together: one query answers both) |
+| `GET /api/v1/library?type=` | `getShowBuckets`, `getMovieBuckets` (Watchlist and Archive together: one query answers both; `type` is required) |
 | `GET /api/v1/shows/:id` | `getShowDetail` (which calls `ensureShowCached`), `getListsForTitle` |
 | `GET /api/v1/shows/:id/watch` | `getWatchProviders`, `getWatchRegions`, `pickCountry`, `findAlternateCountries` |
 | `GET /api/v1/shows/:id/about` | `getShowTrailer`, `getSeasonTrailers` |
@@ -160,9 +160,13 @@ Rules carried over:
   remembering. The app's `URLSession` runs without a `URLCache`; its own disk
   copy (section 4) is the only one, and signing out deletes it.
 - **Validation**: every argument is validated in the service, not the handler,
-  so both entry points get it. Paging params are bounded with `limitFrom` (today in
-  `components/show-more-link.tsx`, a server module; it moves to `lib/` so a
-  route handler doesn't import from `components/`).
+  so both entry points get it. A read has no service, so its handler checks its
+  own query. Watching and Library take no paging params: they send whole lists,
+  small rows the app reveals as it likes. If a later read does page, bound it
+  with `limitFrom` (today in `components/show-more-link.tsx`; move it to `lib/`).
+- **Words that depend on today's Eastern date** ("Tomorrow", "In 4 days") come
+  from the server beside the date they describe. A screen shown from the disk
+  copy (section 4) may be a day old, so there the app shows the date instead.
 - **Errors**: `{ error: { code, message } }` with an HTTP status. A
   service result's `code` picks the status; `signed_out` (401) and `onboarding`
   (403) are the gate's own. `401` is only ever "this session is over", so a
@@ -401,8 +405,8 @@ The planning and the building are done in separate sessions, so nothing needed
 here should live only in a conversation.
 
 - **Phase 1 is done**: every write is in `lib/services`. **Phase 2 has begun**:
-  login, logout, `me` and what every handler shares (`lib/api`) exist. Watching
-  and Library are next, and wait for the owner's go-ahead. There is no `ios/`.
+  login, logout, `me`, Watching, Library and what every handler shares
+  (`lib/api`) exist. The show page is next, and waits for the owner's go-ahead. There is no `ios/`.
 - **Read first**: `AGENTS.md`, `docs/scope-ios.md`, this doc, then the design canvas.
   The canvas is private: ask the owner for the link or for exported screens.
   Artwork, titles and numbers on it are placeholders.

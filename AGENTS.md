@@ -80,8 +80,9 @@ src/lib/          prisma, tmdb (server-only), auth, queries, shows, format, logg
                   with no service),
                   services/ (the writes themselves, one file per area, shared
                   with the coming iPhone API, see "Services, in short"),
-                  api/ (what `/api/v1` handlers share: route.ts, error.ts, and
-                  types.ts, the contract; see "The API, in short"),
+                  api/ (what `/api/v1` handlers share: route.ts, error.ts,
+                  shape.ts (query results to responses) and types.ts, the
+                  contract; see "The API, in short"),
                   revalidate (revalidateShowViews, after any write),
                   up-next (what the show page says when nothing aired is left
                   to watch, and NEXT_UP_QUEUE — which lives here rather than
@@ -169,7 +170,7 @@ queries as the web. Rules:
 - `401` means the session is over and nothing else. A wrong password is a `403`.
 - A response type lives in `lib/api/types.ts` with a real example in
   `tests/api-fixtures/`, which the Swift tests will decode too. Pick fields by
-  hand, never spread a row. Within `v1`, add fields; never rename or remove one.
+  hand in `lib/api/shape.ts`, never spread a row. Within `v1`, add fields; never rename or remove one.
 - `Session.client` (`"web"` or `"ios"`) is a label. Nothing may depend on it.
 - Where a success can mean "it was already so", the service returns `changed`,
   and the action skips the revalidation when it is false.

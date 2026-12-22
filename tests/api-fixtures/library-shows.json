@@ -1,0 +1,79 @@
+{
+  "type": "shows",
+  "watchlist": {
+    "ready": [
+      {
+        "id": "300",
+        "name": "Paper Garden",
+        "posterUrl": "https://image.tmdb.org/t/p/w342/poster-300.jpg",
+        "status": "watchlist",
+        "airedCount": 2,
+        "watchedCount": 0,
+        "fullyWatched": false,
+        "ratingAverage": null
+      }
+    ],
+    "notOutYet": [
+      {
+        "id": "400",
+        "name": "Someday",
+        "posterUrl": "https://image.tmdb.org/t/p/w342/poster-400.jpg",
+        "status": "watchlist",
+        "airedCount": 0,
+        "watchedCount": 0,
+        "fullyWatched": false,
+        "ratingAverage": null
+      }
+    ],
+    "paused": [
+      {
+        "id": "500",
+        "name": "Slow Train",
+        "posterUrl": "https://image.tmdb.org/t/p/w342/poster-500.jpg",
+        "status": "paused",
+        "airedCount": 2,
+        "watchedCount": 1,
+        "fullyWatched": false,
+        "ratingAverage": null
+      }
+    ]
+  },
+  "archive": {
+    "caughtUp": [
+      {
+        "id": "600",
+        "name": "Up to Date",
+        "posterUrl": "https://image.tmdb.org/t/p/w342/poster-600.jpg",
+        "status": "watching",
+        "airedCount": 1,
+        "watchedCount": 1,
+        "fullyWatched": true,
+        "ratingAverage": null
+      }
+    ],
+    "finished": [
+      {
+        "id": "700",
+        "name": "All Over",
+        "posterUrl": "https://image.tmdb.org/t/p/w342/poster-700.jpg",
+        "status": "watching",
+        "airedCount": 2,
+        "watchedCount": 2,
+        "fullyWatched": true,
+        "ratingAverage": 8.5
+      }
+    ],
+    "stopped": [
+      {
+        "id": "800",
+        "name": "Not for Me",
+        "posterUrl": "https://image.tmdb.org/t/p/w342/poster-800.jpg",
+        "status": "stopped",
+        "airedCount": 2,
+        "watchedCount": 1,
+        "fullyWatched": false,
+        "ratingAverage": null
+      }
+    ]
+  }
+}

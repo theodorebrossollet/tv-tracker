@@ -1,6 +1,3 @@
-import { createHash } from "node:crypto";
-import { readFile } from "node:fs/promises";
-
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // A browser signed in as `me`, on every request here. The API must not notice.
@@ -23,18 +20,11 @@ const { createSession, getSession } = await import("@/lib/auth");
 const { FAILURE_THRESHOLD } = await import("@/lib/login-throttle");
 const { hashPassword } = await import("@/lib/password");
 const { prisma } = await import("@/lib/prisma");
+const { addSession, DAY, fixture, read, sha256 } = await import("./api-helpers");
 const { resetDatabase, seedShow } = await import("./helpers");
 
 const PASSWORD = "hunter2hunter2";
 const HASH = await hashPassword(PASSWORD);
-const DAY = 86_400_000;
-const TTL = 90 * DAY;
-
-const sha256 = (text: string) => createHash("sha256").update(text).digest("hex");
-const fixture = async (name: string) =>
-  JSON.parse(
-    await readFile(new URL(`./api-fixtures/${name}.json`, import.meta.url), "utf8"),
-  );
 
 const request = (init: RequestInit = {}) =>
   new Request("https://example.test/api/v1/x?q=in-the-url", {
@@ -51,24 +41,6 @@ const signIn = (body: unknown) =>
     }),
     undefined,
   );
-
-/** The status, code and body, having checked what every response must have. */
-async function read(response: Response) {
-  expect(response.headers.get("cache-control")).toBe("private, no-store");
-  expect(response.headers.get("set-cookie")).toBeNull();
-  const text = await response.text();
-  const body = text ? JSON.parse(text) : null;
-  return { status: response.status, code: body?.error?.code, body };
-}
-
-const addSession = (userId: string, token: string, expiresIn = TTL) =>
-  prisma.session.create({
-    data: {
-      id: sha256(token),
-      userId,
-      expiresAt: new Date(Date.now() + expiresIn),
-    },
-  });
 
 let logged: string[];
 const T = { me: "a".repeat(64), other: "b".repeat(64), fresh: "f".repeat(64) };
