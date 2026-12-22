@@ -1,0 +1,6 @@
+{
+  "error": {
+    "code": "signed_out",
+    "message": "Please sign in again."
+  }
+}

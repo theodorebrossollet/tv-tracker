@@ -22,8 +22,8 @@ nothing else) is scoped separately in `docs/scope-v2.md` and
 `docs/technical-design-v2.md` — read those before touching auth, per-user data,
 or the manifest/service worker. A SwiftUI iPhone app (v3: a JSON API, bearer
 sessions, push) is scoped in `docs/scope-ios.md` and
-`docs/technical-design-ios.md`; only its first step, the services refactor, has
-begun.
+`docs/technical-design-ios.md`; the services refactor is done and the API's read
+side is being built (section 6 there says how far).
 
 ## Commands
 
@@ -80,6 +80,8 @@ src/lib/          prisma, tmdb (server-only), auth, queries, shows, format, logg
                   with no service),
                   services/ (the writes themselves, one file per area, shared
                   with the coming iPhone API, see "Services, in short"),
+                  api/ (what `/api/v1` handlers share: route.ts, error.ts, and
+                  types.ts, the contract; see "The API, in short"),
                   revalidate (revalidateShowViews, after any write),
                   up-next (what the show page says when nothing aired is left
                   to watch, and NEXT_UP_QUEUE — which lives here rather than
@@ -93,6 +95,7 @@ src/lib/          prisma, tmdb (server-only), auth, queries, shows, format, logg
                   formatRating, formatAverage, coverageText; pure, client-safe),
                   rewatch (MAX_PAST_RUNS, MAX_PAST_WATCHES; pure)
 src/app/movie/    movie page, /movie/[id]
+src/app/api/v1/   the iPhone app's JSON API
 src/app/lists/    Lists index, /lists, and /lists/[id] (each with a loading.tsx)
 prisma/           schema + migrations; 20261002031325_add_movies adds Movie and
                   TrackedMovie — additive, so apply it BEFORE merging;
@@ -154,6 +157,20 @@ Rules:
   `userId`, imports `server-only`, and never calls `revalidatePath`.
 - Every refusal carries a `code`. The action drops it with `toActionResult`, so
   the browser gets what it always did.
+
+The API, in short: `/api/v1` answers the iPhone app from the same services and
+queries as the web. Rules:
+
+- Every handler is `export const GET = apiRoute("api.<area>.<verb>", …)`, which
+  sets `private, no-store`, shapes errors and writes the log line. It calls
+  `requireApiSession(request)` first; only login has no gate.
+- **It never reads the cookie.** Route handlers get no origin check, so a cookie
+  accepted here would let any site act as whoever is signed in.
+- `401` means the session is over and nothing else. A wrong password is a `403`.
+- A response type lives in `lib/api/types.ts` with a real example in
+  `tests/api-fixtures/`, which the Swift tests will decode too. Pick fields by
+  hand, never spread a row. Within `v1`, add fields; never rename or remove one.
+- `Session.client` (`"web"` or `"ios"`) is a label. Nothing may depend on it.
 - Where a success can mean "it was already so", the service returns `changed`,
   and the action skips the revalidation when it is false.
 - A sign-in service returns the session's raw token; the action puts it in the
@@ -513,7 +530,7 @@ and the `APP_PASSWORD` net that used to catch the omission is gone, so a
 forgotten gate is silently public and looks entirely normal in review.
 `tests/route-gates.test.ts` walks `src/app/**/{page.tsx,route.ts}` and fails on
 any file that doesn't name a gate, with an allow-list for the login flow and the
-cron route. It checks the gate is *named*, not called — treat a green run as
+cron route. Under `api/v1` only `requireApiSession` counts. It checks the gate is *named*, not called — treat a green run as
 "nobody forgot entirely", not as proof the route is protected.
 
 **Changing a password or recovering with a code signs out every other session.**
