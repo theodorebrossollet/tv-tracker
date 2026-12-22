@@ -9,6 +9,7 @@ import {
   formatAirDateShort,
   formatRuntime,
   formatWatchTime,
+  movieMetaLine,
   progressPercent,
   relativeAirDate,
   showMetaLine,
@@ -282,5 +283,19 @@ describe("countdownTo", () => {
   it("handles a date well over a year out", () => {
     at("2026-07-29T12:00:00.000Z");
     expect(countdownTo("2027-09-21T04:00:00.000Z")).toBe("In 14 months");
+  });
+});
+
+describe("movieMetaLine", () => {
+  it("joins what is known, reading the year in UTC", () => {
+    const releaseDate = new Date("2019-01-01T05:00:00.000Z");
+
+    expect(movieMetaLine({ releaseDate, runtime: 95, genres: "Drama" })).toBe(
+      "2019 · 1h 35m · Drama",
+    );
+    expect(movieMetaLine({ releaseDate: null, runtime: null, genres: "Drama" })).toBe("Drama");
+    expect(
+      movieMetaLine({ releaseDate: new Date("nope"), runtime: 0, genres: null }),
+    ).toBeNull();
   });
 });

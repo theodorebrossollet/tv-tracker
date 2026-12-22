@@ -902,6 +902,7 @@ export interface MovieDetail {
   id: string;
   title: string;
   posterPath: string | null;
+  backdropPath: string | null;
   overview: string | null;
   releaseDate: Date | null;
   /** Minutes. */
@@ -961,6 +962,7 @@ export const getMovieDetail = cache(async function getMovieDetail(
       id: cached.id,
       title: cached.title,
       posterPath: cached.posterPath,
+      backdropPath: cached.backdropPath,
       overview: cached.overview,
       releaseDate: cached.releaseDate,
       runtime: cached.runtime,
@@ -978,6 +980,7 @@ export const getMovieDetail = cache(async function getMovieDetail(
       id: movieId,
       title: fetched.title,
       posterPath: fetched.posterPath,
+      backdropPath: fetched.backdropPath,
       overview: fetched.overview,
       releaseDate: fetched.releaseDate,
       runtime: fetched.runtime,

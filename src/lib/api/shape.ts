@@ -1,6 +1,9 @@
 import type {
   LibraryMovie,
   LibraryShow,
+  ListMembership,
+  MovieExtrasResponse,
+  MovieResponse,
   ShowEpisode,
   ShowResponse,
   StreamingService,
@@ -10,20 +13,31 @@ import type {
   WatchOptionsResponse,
 } from "@/lib/api/types";
 import type { whereToWatch } from "@/lib/availability";
-import { countdownTo, relativeAirDate, showMetaLine } from "@/lib/format";
-import { backdropUrl, posterUrl } from "@/lib/images";
+import {
+  countdownTo,
+  movieMetaLine,
+  relativeAirDate,
+  showMetaLine,
+} from "@/lib/format";
+import { backdropUrl, posterUrl, profileUrl } from "@/lib/images";
+import { movieStatusTargets } from "@/lib/movie-status";
 import type {
   getShowDetail,
+  MovieDetail,
   MovieSummary,
   TitleListMembership,
   TrackedShowSummary,
   UpcomingEpisode,
 } from "@/lib/queries";
 import { coverageText } from "@/lib/ratings";
-import { showResetHistoryOf } from "@/lib/rewatch";
+import { movieResetHistory, showResetHistoryOf } from "@/lib/rewatch";
 import { seasonFrom } from "@/lib/show-tabs";
 import { statusTargets } from "@/lib/status-transitions";
-import type { CountryAvailability, WatchProvider } from "@/lib/tmdb";
+import type {
+  CountryAvailability,
+  TmdbMovieExtras,
+  WatchProvider,
+} from "@/lib/tmdb";
 import { currentSeason, showUpNext } from "@/lib/up-next";
 import {
   groupLabel,
@@ -145,6 +159,13 @@ function toEpisode(
   };
 }
 
+const toMembership = (list: TitleListMembership): ListMembership => ({
+  listId: list.listId,
+  name: list.name,
+  onList: list.onList,
+  itemId: list.itemId,
+});
+
 /** `requestedSeason` is the query's, unchecked: `seasonFrom` settles it. */
 export function toShow(
   show: ShowDetail,
@@ -196,13 +217,7 @@ export function toShow(
       })) ?? null,
     canStartOver: show.watchedCount > 0,
     resetHistory: showResetHistoryOf(show),
-    lists:
-      lists?.map(({ listId, name, onList, itemId }) => ({
-        listId,
-        name,
-        onList,
-        itemId,
-      })) ?? null,
+    lists: lists && lists.map(toMembership),
 
     nextAiring: nextScheduled && {
       seasonNumber: nextScheduled.seasonNumber,
@@ -274,5 +289,55 @@ export function toWatchOptions({
       name,
       services: providers.map(toService),
     })),
+  };
+}
+
+export function toMovie(
+  movie: MovieDetail,
+  lists: TitleListMembership[] | null,
+): MovieResponse {
+  return {
+    id: movie.id,
+    title: movie.title,
+    backdropUrl: backdropUrl(movie.backdropPath, "w1280"),
+    posterUrl: posterUrl(movie.posterPath, "w500"),
+    metaLine: movieMetaLine(movie),
+    overview: movie.overview,
+    releaseDate: movie.releaseDate?.toISOString() ?? null,
+
+    status: movie.status,
+    statusTargets: movieStatusTargets(movie.status),
+    watchedAt: movie.watchedAt?.toISOString() ?? null,
+    rating: movie.rating,
+
+    pastWatches:
+      movie.pastWatches?.map((watch) => ({
+        watchedAt: watch.watchedAt.toISOString(),
+        rating: watch.rating,
+      })) ?? null,
+    resetHistory: movieResetHistory(movie.status, movie.pastWatches),
+    lists: lists && lists.map(toMembership),
+  };
+}
+
+export function toMovieDetails(
+  extras: TmdbMovieExtras,
+): NonNullable<MovieExtrasResponse["details"]> {
+  return {
+    tagline: extras.tagline,
+    score: extras.score,
+    collection: extras.collection,
+    directors: extras.directors,
+    cast: extras.cast.map((person) => ({
+      id: person.id,
+      name: person.name,
+      character: person.character,
+      photoUrl: profileUrl(person.profilePath),
+    })),
+    trailer: extras.trailer && {
+      seasonNumber: null,
+      name: extras.trailer.name,
+      youtubeKey: extras.trailer.key,
+    },
   };
 }

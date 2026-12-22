@@ -1,0 +1,38 @@
+{
+  "id": "603",
+  "title": "Low Tide",
+  "backdropUrl": "https://image.tmdb.org/t/p/w1280/backdrop-603.jpg",
+  "posterUrl": "https://image.tmdb.org/t/p/w500/poster-603.jpg",
+  "metaLine": "2019 · 1h 35m · Drama",
+  "overview": "A lighthouse keeper takes a lodger.",
+  "releaseDate": "2019-11-20T05:00:00.000Z",
+  "status": "watched",
+  "statusTargets": [
+    "watchlist",
+    "not_interested"
+  ],
+  "watchedAt": "2026-12-19T22:30:00.000Z",
+  "rating": 9,
+  "pastWatches": [
+    {
+      "watchedAt": "2023-05-05T21:00:00.000Z",
+      "rating": null
+    },
+    {
+      "watchedAt": "2020-02-01T21:00:00.000Z",
+      "rating": 7
+    }
+  ],
+  "resetHistory": {
+    "pastWatches": 2,
+    "watched": true
+  },
+  "lists": [
+    {
+      "listId": "list-1",
+      "name": "Rainy days",
+      "onList": true,
+      "itemId": "item-1"
+    }
+  ]
+}
