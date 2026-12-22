@@ -22,8 +22,8 @@ nothing else) is scoped separately in `docs/scope-v2.md` and
 `docs/technical-design-v2.md` — read those before touching auth, per-user data,
 or the manifest/service worker. A SwiftUI iPhone app (v3: a JSON API, bearer
 sessions, push) is scoped in `docs/scope-ios.md` and
-`docs/technical-design-ios.md`; the services refactor is done and the API's read
-side is being built (section 6 there says how far).
+`docs/technical-design-ios.md`; the services refactor and the API's read side are
+done, and the app is being built in `ios/` (section 6 there says how far).
 
 ## Commands
 
@@ -100,6 +100,8 @@ src/lib/          prisma, tmdb (server-only), auth, queries, shows, format, logg
                   rewatch (MAX_PAST_RUNS, MAX_PAST_WATCHES; pure)
 src/app/movie/    movie page, /movie/[id]
 src/app/api/v1/   the iPhone app's JSON API
+ios/              the iPhone app (SwiftUI, no packages). ios/README.md says how
+                  to run it; CI doesn't build it
 src/app/lists/    Lists index, /lists, and /lists/[id] (each with a loading.tsx)
 prisma/           schema + migrations; 20261002031325_add_movies adds Movie and
                   TrackedMovie — additive, so apply it BEFORE merging;
@@ -175,6 +177,23 @@ queries as the web. Rules:
   `tests/api-fixtures/`, which the Swift tests will decode too. Pick fields by
   hand in `lib/api/shape.ts`, never spread a row. Within `v1`, add fields; never rename or remove one.
 - `Session.client` (`"web"` or `"ios"`) is a label. Nothing may depend on it.
+
+The iPhone app, in short: `ios/`, a client of that API and nothing else. Rules:
+
+- **No team id, bundle id or site address in a commit.** They live in the
+  git-ignored `ios/Config/Local.xcconfig`, written by `ios/setup.sh`. Picking a
+  team in Xcode writes it into `project.pbxproj`: read that file's diff.
+- `Core/` imports no SwiftUI and has the tests. A response's Swift type goes in
+  `Core/Contract.swift` with a test that decodes its fixture. A value with a
+  fixed set (a status) decodes to `other` when it is new, because installed
+  builds outlive the server they were made for.
+- Only the API's own `signed_out` ends the session. A bare `401` could be
+  anything in between.
+- Air dates go through `CalendarDay`, never a plain date format, which would use
+  the phone's time zone. "Tomorrow" is shown only on the Eastern day it was said.
+- Colours are in `Views/Theme.swift`, checked against `globals.css` by
+  `tests/ios-theme.test.ts`.
+- Nothing here runs Xcode, so say what wasn't tried on a phone.
 - Where a success can mean "it was already so", the service returns `changed`,
   and the action skips the revalidation when it is false.
 - A sign-in service returns the session's raw token; the action puts it in the

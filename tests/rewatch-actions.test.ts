@@ -47,6 +47,18 @@ function runsOf(showId = "101", userId = TEST_USER_ID) {
   });
 }
 
+// Seeded in one write: each write waits for the disk, and one per row timed out
+// on a slow CI machine.
+function seedPastRuns(count: number) {
+  return prisma.showRun.createMany({
+    data: Array.from({ length: count }, (_, i) => ({
+      userId: TEST_USER_ID,
+      showId: "101",
+      runNumber: i + 1,
+    })),
+  });
+}
+
 describe("startShowOver", () => {
   it("archives exactly the caller's watches with date and rating, and clears them", async () => {
     const { episodeIds } = await seedShow({
@@ -213,11 +225,7 @@ describe("startShowOver", () => {
 
   it("refuses a show already at the limit of past runs", async () => {
     await seedShow({ offsets: [-1], status: "watching", watched: [0] });
-    for (let n = 1; n <= MAX_PAST_RUNS; n++) {
-      await prisma.showRun.create({
-        data: { userId: TEST_USER_ID, showId: "101", runNumber: n },
-      });
-    }
+    await seedPastRuns(MAX_PAST_RUNS);
 
     const result = await startShowOver("101");
 
@@ -266,11 +274,7 @@ describe("startShowOver", () => {
 
   it("two concurrent calls at 19 runs reach 20, not 21", async () => {
     await seedShow({ offsets: [-1], status: "watching", watched: [0] });
-    for (let n = 1; n < MAX_PAST_RUNS; n++) {
-      await prisma.showRun.create({
-        data: { userId: TEST_USER_ID, showId: "101", runNumber: n },
-      });
-    }
+    await seedPastRuns(MAX_PAST_RUNS - 1);
 
     // Hold both calls after their pre-check count until each has passed it, so
     // both really reach the conditional insert believing there is room.
@@ -303,11 +307,7 @@ describe("startShowOver", () => {
     // Unlike the race above, the watch is still there, so only the
     // `c < MAX_PAST_RUNS` clause stands between this call and a 21st run.
     await seedShow({ offsets: [-1], status: "watching", watched: [0] });
-    for (let n = 1; n <= MAX_PAST_RUNS; n++) {
-      await prisma.showRun.create({
-        data: { userId: TEST_USER_ID, showId: "101", runNumber: n },
-      });
-    }
+    await seedPastRuns(MAX_PAST_RUNS);
     const spy = vi
       .spyOn(prisma.showRun, "count")
       .mockImplementationOnce((async () => MAX_PAST_RUNS - 1) as never);
@@ -379,12 +379,14 @@ function currentOf(userId = TEST_USER_ID) {
   });
 }
 
-async function seedPast(n: number) {
-  for (let i = 0; i < n; i++) {
-    await prisma.pastMovieWatch.create({
-      data: { userId: TEST_USER_ID, movieId: "603", watchedAt: new Date(FIRST) },
-    });
-  }
+function seedPast(count: number) {
+  return prisma.pastMovieWatch.createMany({
+    data: Array.from({ length: count }, () => ({
+      userId: TEST_USER_ID,
+      movieId: "603",
+      watchedAt: new Date(FIRST),
+    })),
+  });
 }
 
 describe("watchMovieAgain", () => {

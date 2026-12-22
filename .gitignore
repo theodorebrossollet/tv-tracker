@@ -52,3 +52,8 @@ next-env.d.ts
 
 # database dumps from scripts/backup-db.mjs — real data, never commit
 backup-*.sql
+
+# iOS app: this Mac's team and site address (ios/setup.sh), and Xcode's leftovers
+/ios/Config/Local.xcconfig
+xcuserdata/
+/ios/build/

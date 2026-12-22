@@ -1,0 +1,89 @@
+import Foundation
+
+// Wording the web writes too (`src/lib/format.ts`, `src/lib/episode-code.ts`).
+
+enum Format {
+    /// "S2 · E7"
+    static func episode(_ episode: NextEpisode) -> String {
+        "S\(episode.seasonNumber) · E\(episode.episodeNumber)"
+    }
+
+    /// 49 is "49m", 95 is "1h 35m".
+    static func runtime(_ minutes: Int) -> String {
+        guard minutes >= 60 else { return "\(minutes)m" }
+        let rest = minutes % 60
+        return rest == 0 ? "\(minutes / 60)h" : "\(minutes / 60)h \(rest)m"
+    }
+
+    /// The first letters of a nickname's first and last words.
+    static func initials(_ nickname: String?) -> String {
+        let letters = (nickname ?? "")
+            .split(whereSeparator: \.isWhitespace)
+            .compactMap { word in word.first { $0.isLetter || $0.isNumber } }
+        guard let first = letters.first else { return "?" }
+        let last = letters.count > 1 ? String(letters[letters.count - 1]) : ""
+        return (String(first) + last).uppercased()
+    }
+}
+
+/// Air and release dates. The server stores midnight US Eastern, whose UTC date
+/// is the date meant, so these are read in UTC wherever the phone is.
+enum CalendarDay {
+    private static let utc = calendar("UTC")
+    private static let eastern = calendar("America/New_York")
+
+    private static func calendar(_ zone: String) -> Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: zone) ?? .gmt
+        return calendar
+    }
+
+    private static func style(for date: Date, now: Date) -> Date.FormatStyle {
+        let style = Date.FormatStyle(
+            locale: Locale(identifier: "en_GB"), calendar: utc, timeZone: utc.timeZone
+        ).day().month(.abbreviated)
+        let thisYear = utc.component(.year, from: date) == utc.component(.year, from: now)
+        return thisYear ? style : style.year()
+    }
+
+    /// "24 Dec", or "3 Jan 2027" outside this year.
+    static func short(_ date: Date, now: Date = .now) -> String {
+        date.formatted(style(for: date, now: now))
+    }
+
+    /// "2026-12-24" as "Thu 24 Dec".
+    static func long(_ day: String, now: Date = .now) -> String {
+        guard let date = try? Date("\(day)T12:00:00.000Z", strategy: .iso8601WithMilliseconds)
+        else { return day }
+        return date.formatted(style(for: date, now: now).weekday(.abbreviated))
+            .replacing(",", with: "")
+    }
+
+    /// Whole days from today's Eastern date, never below 0.
+    static func daysAway(_ date: Date, now: Date = .now) -> Int {
+        let today = utc.date(from: eastern.dateComponents([.year, .month, .day], from: now)) ?? now
+        let days = utc.dateComponents([.day], from: today, to: utc.startOfDay(for: date)).day
+        return max(0, days ?? 0)
+    }
+
+    /// Whether "Tomorrow", said at `then`, is still right: the Eastern date hasn't
+    /// turned. When it has, show dates instead.
+    static func isSameEasternDay(_ then: Date, as now: Date = .now) -> Bool {
+        eastern.isDate(then, inSameDayAs: now)
+    }
+}
+
+extension [UpcomingSection] {
+    var rowCount: Int { reduce(0) { $0 + $1.rows.count } }
+
+    /// The first `limit` rows, still under their days.
+    func firstRows(_ limit: Int) -> [UpcomingSection] {
+        var left = limit
+        return compactMap { section in
+            guard left > 0 else { return nil }
+            let rows = [UpcomingRow](section.rows.prefix(left))
+            left -= rows.count
+            return UpcomingSection(day: section.day, label: section.label, rows: rows)
+        }
+    }
+}

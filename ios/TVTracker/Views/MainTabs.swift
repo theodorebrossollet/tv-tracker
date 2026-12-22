@@ -1,0 +1,77 @@
+import SwiftUI
+
+struct MainTabs: View {
+    let session: Session
+    @State private var watching: ScreenStore<WatchingResponse>
+    @State private var me: ScreenStore<MeResponse>
+    @Environment(\.scenePhase) private var scenePhase
+
+    init(session: Session) {
+        self.session = session
+        _watching = State(initialValue: ScreenStore("watching", session: session))
+        _me = State(initialValue: ScreenStore("me", session: session))
+    }
+
+    var body: some View {
+        TabView {
+            Tab("Watching", systemImage: "play.tv") {
+                NavigationStack {
+                    WatchingView(store: watching) {
+                        ProfileMenu(nickname: me.screen?.nickname, signOut: session.signOut)
+                    }
+                }
+            }
+            Tab("Library", systemImage: "books.vertical") { NotBuiltYet(name: "Library") }
+            Tab("Discover", systemImage: "sparkles") { NotBuiltYet(name: "Discover") }
+            Tab("Lists", systemImage: "list.bullet") { NotBuiltYet(name: "Lists") }
+            Tab("Search", systemImage: "magnifyingglass", role: .search) {
+                NotBuiltYet(name: "Search")
+            }
+        }
+        .onChange(of: scenePhase, initial: true) {
+            guard scenePhase == .active else { return }
+            Task { await watching.loadIfOld() }
+            Task { await me.loadIfOld() }
+        }
+    }
+}
+
+/// Stands in for a screen phase 4 brings.
+private struct NotBuiltYet: View {
+    let name: String
+
+    var body: some View {
+        ContentUnavailableView(
+            name,
+            systemImage: "hammer",
+            description: Text("Not built yet. Use the website for now.")
+        )
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Theme.background)
+    }
+}
+
+/// The avatar. Phase 4 makes it open the profile; until then it only signs out.
+private struct ProfileMenu: View {
+    let nickname: String?
+    let signOut: () -> Void
+
+    var body: some View {
+        Menu {
+            Section(nickname ?? "Signed in") {
+                Button("Sign out", systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) {
+                    signOut()
+                }
+            }
+        } label: {
+            Text(Format.initials(nickname))
+                .font(.subheadline.bold())
+                .foregroundStyle(Theme.onAccent)
+                .frame(width: 36, height: 36)
+                .background(Theme.accent, in: .circle)
+                .frame(width: 44, height: 44)
+                .contentShape(.rect)
+        }
+        .accessibilityLabel("Profile")
+    }
+}
