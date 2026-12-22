@@ -6,10 +6,10 @@ why; the technical half is `docs/technical-design-ios.md`.
 
 **Status: prep.** Nothing here is built. Reviewed against the code and the
 design canvas on 22 December 2026: the open questions are settled (see
-"Decisions from the review"), and what the canvas still lacks is listed under
-"Still to draw". The canvas ("TV Tracker for iPhone", built on the Marquee
-design system) is private. Where it and this doc differ, this doc wins until
-the canvas is updated.
+"Decisions from the review") and the canvas was brought in line the same day
+(see "What the canvas covers"). The canvas ("TV Tracker for iPhone", built on
+the Marquee design system) is private. Where it and this doc differ, this doc
+wins.
 
 ## Why now, and what changed
 
@@ -115,36 +115,31 @@ Rare or account-level, and each already has a working web screen:
 5. **Movie releases**: digital only, in the Settings country.
 6. **Face ID on open**: opt-in, off by default.
 
-## Still to draw
+## What the canvas covers
 
-None of this blocks the server work (phases 1 and 2 of the technical design).
+Every screen in the first version is drawn:
 
-**Screens the canvas doesn't have yet:**
+- *Core*: Watching, show page (Episodes, Watch, About), Library, Discover.
+- *Titles*: movie page, status sheet (show and movie), an episode with its
+  rating.
+- *Finding and keeping*: Search, adding to a list, Lists, a personal list, a
+  together list, Profile and Settings.
+- *Push and sign-in*: lock screen, notification settings, sign in.
+- *When something is missing or wrong*: empty, loading, offline, couldn't load,
+  being updated.
 
-- Movie page.
-- Search, including "adding to a list".
-- Lists, and one list (personal and together).
-- Profile and Settings.
-- The status sheet and the rating control.
-- The show page's Watch and About tabs.
-- Empty, loading, error, offline and "being updated" states.
+Choices made while drawing, to confirm on a phone:
 
-**Corrections to what is drawn:**
+- **Ratings are two rows of five**, not the web's strip of ten: ten steps
+  across an iPhone are about 32pt wide each, under the 44pt minimum. An episode is rated
+  from a sheet that opens when its row is tapped.
+- **The movie page uses the backdrop header** the show page has, instead of the
+  web's small poster.
+- **Search's field sits at the bottom**, where iOS 26 puts it for a tab bar
+  with a search role.
+- **Smaller-looking controls keep a 44pt touch area** around them (chips,
+  episode checks, the avatar).
 
-- *Watching*: Shrinking sits in Continue watching with nothing ready to watch.
-  A caught-up show lives in the Archive, so it belongs under Upcoming episodes
-  only.
-- *Library*: the Watchlist tab shows watched titles with ratings. Finished shows
-  are in the Archive.
-- *Discover*: the fourth filter is "Under 2h", not "Tonight". Pick for tonight
-  starts from the ✓ on one of your own cards. Shows can't carry the drawn
-  "Already watched" button: it is for movies only.
-- *Notification settings*: remove the "When" section (choice and time). Keep
-  "Which shows".
-- *Lock screen*: "new today" wording, and no "Mark watched" on an alert that
-  covers two episodes or arrives while you're behind.
-- *Sign in*: the line promising Face ID after the first sign-in goes, since it
-  is opt-in.
-- *Tap targets*: every control gets at least a 44pt touch area. The show page's
-  episode checks are drawn at 34pt; they can keep that look with a larger
-  touch area around them.
+Pick for tonight's result and the small forms and confirmations (new list, edit
+list, Start over, Watch again) are not drawn. They follow the web's wording and
+the status sheet's look.

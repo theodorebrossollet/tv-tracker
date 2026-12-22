@@ -351,8 +351,7 @@ TMDB attribution goes on the About screen from the start, matching the web.
 Each phase ends with something usable. Schema changes follow `AGENTS.md`:
 additive, migrated on Turso before the merge that uses them.
 
-0. **Prep (now)**: this doc and the scope. The missing screens can be drawn
-   during phases 1 and 2.
+0. **Prep (now)**: this doc, the scope and the design canvas, all three settled.
 1. **Services refactor**: action bodies into `lib/services`, results with codes,
    the missing argument checks. One action module per pull request, starting
    with the smallest (ratings). The web suite stays green throughout.
