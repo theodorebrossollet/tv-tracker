@@ -379,7 +379,7 @@ additive, migrated on Turso before the merge that uses them.
 1. **Services refactor**: action bodies into `lib/services`, results with codes,
    the missing argument checks. One action module per pull request, starting
    with the smallest (ratings). The web suite stays green throughout. Done so
-   far: ratings, rewatch, Discover.
+   far: ratings, rewatch, Discover, lists.
 2. **API, read side + auth**: `requireApiSession`, login/logout/me, the read
    endpoints, fixtures, gate and isolation tests. `Session.client` migration.
 3. **iOS skeleton on the phone**: project, sign-in, Watching read-only, installed
@@ -398,8 +398,8 @@ The planning and the building are done in separate sessions, so nothing needed
 here should live only in a conversation.
 
 - **Phase 1 is under way**, one module at a time, each waiting for the owner's
-  go-ahead. `lib/services` holds ratings, rewatch and Discover; there is no
-  `/api/v1` and no `ios/`.
+  go-ahead. `lib/services` holds ratings, rewatch, Discover and lists; there
+  is no `/api/v1` and no `ios/`.
 - **Read first**: `AGENTS.md`, `docs/scope-ios.md`, this doc, then the design canvas.
   The canvas is private: ask the owner for the link or for exported screens.
   Artwork, titles and numbers on it are placeholders.
