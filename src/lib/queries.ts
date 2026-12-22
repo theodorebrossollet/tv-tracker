@@ -795,6 +795,17 @@ export const getShowDetail = cache(async function getShowDetail(
   };
 });
 
+/** The seasons a cached show has episodes in. No account's data is read. */
+export async function getSeasonNumbers(showId: string): Promise<number[]> {
+  const rows = await prisma.episode.groupBy({
+    by: ["seasonNumber"],
+    where: { showId },
+    orderBy: { seasonNumber: "asc" },
+  });
+
+  return rows.map((row) => row.seasonNumber);
+}
+
 function loadShow(userId: string, showId: string) {
   return prisma.show.findUnique({
     where: { id: showId },

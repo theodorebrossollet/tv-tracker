@@ -1,0 +1,131 @@
+{
+  "id": "100",
+  "name": "Harbour Lights",
+  "backdropUrl": "https://image.tmdb.org/t/p/w1280/backdrop-100.jpg",
+  "posterUrl": "https://image.tmdb.org/t/p/w500/poster-100.jpg",
+  "metaLine": "2024–present · HBO · Drama",
+  "overview": "A lighthouse keeper takes a lodger.",
+  "network": "HBO",
+  "genres": "Drama",
+  "refreshedAt": "2026-12-22T12:00:00.000Z",
+  "status": "watching",
+  "statusTargets": [
+    "paused",
+    "stopped"
+  ],
+  "airedCount": 4,
+  "watchedCount": 3,
+  "fullyWatched": false,
+  "ratingAverage": 8.5,
+  "ratingCoverage": "2 of 3 watched episodes rated",
+  "runNumber": 2,
+  "pastRuns": [
+    {
+      "runNumber": 1,
+      "firstWatchedAt": "2025-04-01T20:00:00.000Z",
+      "lastWatchedAt": "2025-04-02T20:00:00.000Z",
+      "episodeCount": 2,
+      "ratingAverage": 7
+    }
+  ],
+  "canStartOver": true,
+  "resetHistory": {
+    "watched": 3,
+    "pastRuns": 1
+  },
+  "lists": [
+    {
+      "listId": "list-1",
+      "name": "Rainy days",
+      "onList": true,
+      "itemId": "item-1"
+    },
+    {
+      "listId": "list-2",
+      "name": "Later",
+      "onList": false,
+      "itemId": null
+    }
+  ],
+  "nextAiring": {
+    "seasonNumber": 2,
+    "episodeNumber": 3,
+    "airDate": "2026-12-24T05:00:00.000Z"
+  },
+  "nextEpisode": {
+    "id": "100-s2e2",
+    "seasonNumber": 2,
+    "episodeNumber": 2,
+    "name": "Part 2",
+    "overview": null,
+    "runtime": 48,
+    "airDate": "2026-12-15T05:00:00.000Z",
+    "aired": true,
+    "watched": false,
+    "rating": null
+  },
+  "caughtUp": null,
+  "seasons": [
+    {
+      "seasonNumber": 1,
+      "airedCount": 2,
+      "watchedCount": 2,
+      "allWatched": true
+    },
+    {
+      "seasonNumber": 2,
+      "airedCount": 2,
+      "watchedCount": 1,
+      "allWatched": false
+    },
+    {
+      "seasonNumber": 3,
+      "airedCount": 0,
+      "watchedCount": 0,
+      "allWatched": false
+    }
+  ],
+  "season": {
+    "seasonNumber": 2,
+    "ratingAverage": 9,
+    "ratingCoverage": null,
+    "episodes": [
+      {
+        "id": "100-s2e1",
+        "seasonNumber": 2,
+        "episodeNumber": 1,
+        "name": "Part 1",
+        "overview": null,
+        "runtime": 48,
+        "airDate": "2026-12-08T05:00:00.000Z",
+        "aired": true,
+        "watched": true,
+        "rating": 9
+      },
+      {
+        "id": "100-s2e2",
+        "seasonNumber": 2,
+        "episodeNumber": 2,
+        "name": "Part 2",
+        "overview": null,
+        "runtime": 48,
+        "airDate": "2026-12-15T05:00:00.000Z",
+        "aired": true,
+        "watched": false,
+        "rating": null
+      },
+      {
+        "id": "100-s2e3",
+        "seasonNumber": 2,
+        "episodeNumber": 3,
+        "name": "Part 3",
+        "overview": null,
+        "runtime": 48,
+        "airDate": "2026-12-24T05:00:00.000Z",
+        "aired": false,
+        "watched": false,
+        "rating": null
+      }
+    ]
+  }
+}

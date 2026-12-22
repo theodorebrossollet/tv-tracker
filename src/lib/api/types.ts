@@ -176,3 +176,177 @@ export interface LibraryMoviesResponse {
   watchlist: { released: LibraryMovie[]; notReleasedYet: LibraryMovie[] };
   archive: { watched: LibraryMovie[]; notInterested: LibraryMovie[] };
 }
+
+export interface ShowEpisode {
+  id: string;
+  seasonNumber: number;
+  episodeNumber: number;
+  name: string | null;
+  overview: string | null;
+  /** Minutes. */
+  runtime: number | null;
+  /** Air date; null when none is announced. */
+  airDate: string | null;
+  /** Out already. One that isn't can't be marked watched. */
+  aired: boolean;
+  watched: boolean;
+  /** 1 to 10. */
+  rating: number | null;
+}
+
+export interface ShowSeason {
+  seasonNumber: number;
+  airedCount: number;
+  watchedCount: number;
+  /** Every episode out is watched. False when none is out. */
+  allWatched: boolean;
+}
+
+/** A time through the show that was archived by "Start over". */
+export interface PastRun {
+  runNumber: number;
+  /** Moments; null when the run had no episodes. */
+  firstWatchedAt: string | null;
+  lastWatchedAt: string | null;
+  episodeCount: number;
+  ratingAverage: number | null;
+}
+
+/** One of the account's lists, and whether the title is on it. */
+export interface ListMembership {
+  listId: string;
+  name: string;
+  onList: boolean;
+  /** What to remove to take the title off; null when it isn't on the list. */
+  itemId: string | null;
+}
+
+/** `GET /api/v1/shows/:id`, or `?season=2` for another season's episodes. */
+export interface ShowResponse {
+  id: string;
+  name: string;
+  backdropUrl: string | null;
+  posterUrl: string | null;
+  /** "2022–present · HBO · Drama" */
+  metaLine: string | null;
+  overview: string | null;
+  network: string | null;
+  genres: string | null;
+  /** A moment: when the episodes were last checked against TMDB. */
+  refreshedAt: string;
+
+  /** Null when the show isn't tracked. */
+  status: TrackStatus | null;
+  /** What `status` can be changed to by hand, in the order to list them. */
+  statusTargets: TrackStatus[];
+  airedCount: number;
+  watchedCount: number;
+  /** Every episode out is watched, whatever `status` says. */
+  fullyWatched: boolean;
+  /** 1 to 10, unrounded; null when no episode is rated. */
+  ratingAverage: number | null;
+  /** "3 of 12 watched episodes rated"; null when there is nothing to add. */
+  ratingCoverage: string | null;
+
+  /** Which time through this is; null when the past runs couldn't be read. */
+  runNumber: number | null;
+  /** Newest first; null when they couldn't be read. */
+  pastRuns: PastRun[] | null;
+  canStartOver: boolean;
+  /** What "Reset history" would delete; null when there is nothing to. */
+  resetHistory: {
+    watched: number;
+    /** Null when the past runs couldn't be read. */
+    pastRuns: number | null;
+  } | null;
+  /** Null when they couldn't be read: leave the button out. */
+  lists: ListMembership[] | null;
+
+  /** The next episode with an air date still ahead. */
+  nextAiring: {
+    seasonNumber: number;
+    episodeNumber: number;
+    /** Air date. */
+    airDate: string;
+  } | null;
+  /** The next episode to watch, in whichever season it is. */
+  nextEpisode: ShowEpisode | null;
+  /** What to say in its place; null exactly when there is a `nextEpisode`. */
+  caughtUp: {
+    icon: "check" | "clock";
+    label: string;
+    title: string;
+    detail: string;
+    /** Until the episode it describes: "In 3 days". Null without a date. */
+    countdown: string | null;
+  } | null;
+
+  /** Ascending. */
+  seasons: ShowSeason[];
+  /**
+   * The season asked for, or the one being watched when none was, or when the
+   * show has no such season. Null for a show with no episodes.
+   */
+  season: {
+    seasonNumber: number;
+    ratingAverage: number | null;
+    /** "3 of 8 rated"; null when there is nothing to add. */
+    ratingCoverage: string | null;
+    episodes: ShowEpisode[];
+  } | null;
+}
+
+export interface Country {
+  /** ISO 3166-1 alpha-2. */
+  code: string;
+  name: string;
+}
+
+export interface StreamingService {
+  /** TMDB's id, as in `settings.providerIds`. */
+  id: number;
+  name: string;
+  logoUrl: string | null;
+}
+
+/**
+ * `GET /api/v1/shows/:id/watch`, or `?country=GB` to browse another country.
+ * Credit JustWatch wherever this is shown: TMDB requires it.
+ */
+export interface WatchOptionsResponse {
+  /**
+   * The country asked for, or the account's own when none was, or when the
+   * title isn't available there, or the first one it is available in. Null
+   * when it isn't available anywhere.
+   */
+  selected:
+    | (Country & {
+        /** TMDB's page for the title in this country. */
+        link: string | null;
+        /** With a subscription. */
+        stream: StreamingService[];
+        free: StreamingService[];
+        rent: StreamingService[];
+        buy: StreamingService[];
+      })
+    | null;
+  /** Every country that can be asked for. */
+  countries: Country[];
+  /** The account's country, when the title isn't available there. */
+  homeUnavailable: Country | null;
+  /** Other countries where a service the account has carries the title. */
+  elsewhere: Array<Country & { services: StreamingService[] }>;
+}
+
+export interface Trailer {
+  /** Null for the show's own. */
+  seasonNumber: number | null;
+  name: string;
+  youtubeKey: string;
+}
+
+/** `GET /api/v1/shows/:id/about`. The text is in `ShowResponse` already. */
+export interface ShowAboutResponse {
+  /** The show's own first, then by season. Often empty. */
+  trailers: Trailer[];
+}

@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import type { SeedShow } from "./api-helpers";
+
 vi.mock("@/lib/tmdb", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/tmdb")>()),
   getMovieReleaseDates: vi.fn(),
@@ -9,7 +11,7 @@ const { GET: watching } = await import("@/app/api/v1/watching/route");
 const { GET: library } = await import("@/app/api/v1/library/route");
 const { prisma } = await import("@/lib/prisma");
 const { getMovieReleaseDates, TmdbError } = await import("@/lib/tmdb");
-const { addSession, fixture, read } = await import("./api-helpers");
+const { addSession, addShow, day, fixture, read } = await import("./api-helpers");
 const { resetDatabase, seedUser } = await import("./helpers");
 
 // The rules behind these screens (what counts as aired, which bucket, what
@@ -32,56 +34,7 @@ const get = (
     undefined,
   ).then(read);
 
-/** Midnight US Eastern in winter, the way air dates are stored. */
-const day = (date: string) => new Date(`${date}T05:00:00.000Z`);
-
-interface Show {
-  id: string;
-  name: string;
-  status: string;
-  /** Air dates by season; null is announced with no date. */
-  seasons: Array<Array<string | null>>;
-  /** Episode ids, with when each was watched and its rating. */
-  watched?: Array<[id: string, at: string, rating?: number]>;
-  art?: boolean;
-  tmdb?: string;
-}
-
-async function add(userId: string, { id, name, seasons, watched, ...show }: Show) {
-  await prisma.show.create({
-    data: {
-      id,
-      name,
-      status: show.tmdb ?? "Returning Series",
-      posterPath: `/poster-${id}.jpg`,
-      backdropPath: show.art ? `/backdrop-${id}.jpg` : null,
-      overview: "Never in a response.",
-      episodes: {
-        create: seasons.flatMap((dates, s) =>
-          dates.map((date, e) => ({
-            id: `${id}-s${s + 1}e${e + 1}`,
-            seasonNumber: s + 1,
-            episodeNumber: e + 1,
-            name: `Part ${e + 1}`,
-            runtime: 48,
-            airDate: date && day(date),
-            stillPath: show.art ? `/still-${id}-${e + 1}.jpg` : null,
-          })),
-        ),
-      },
-      tracked: {
-        create: { userId, status: show.status, addedAt: day("2026-11-01") },
-      },
-    },
-  });
-  for (const [episodeId, at, rating] of watched ?? []) {
-    await prisma.watchedEpisode.create({
-      data: { userId, episodeId, watchedAt: new Date(at), rating },
-    });
-  }
-}
-
-const SHOWS: Show[] = [
+const SHOWS: SeedShow[] = [
   {
     id: "100",
     name: "Harbour Lights",
@@ -180,7 +133,7 @@ afterEach(() => {
 });
 
 async function seedEverything() {
-  for (const show of SHOWS) await add("me", show);
+  for (const show of SHOWS) await addShow("me", show);
   for (const [id, title, status, released, watchedAt, rating] of MOVIES) {
     await prisma.movie.create({
       data: {
@@ -216,7 +169,7 @@ describe("GET /api/v1/watching", () => {
   });
 
   it("has no hero when nothing is ready to watch, and still lists the show", async () => {
-    await add("me", {
+    await addShow("me", {
       id: "900",
       name: "Early Bird",
       status: "watching",
@@ -238,7 +191,7 @@ describe("GET /api/v1/watching", () => {
         (url) => url && url.replace("https://image.tmdb.org/t/p/", ""),
       );
     };
-    await add("me", SHOWS[0]);
+    await addShow("me", SHOWS[0]);
 
     await prisma.episode.updateMany({ data: { stillPath: null } });
     expect(await art({})).toEqual(["w1280/backdrop-100.jpg", "w300/backdrop-100.jpg"]);
@@ -312,7 +265,7 @@ describe("both screens", () => {
   });
 
   it("report a shared show by the caller's own progress", async () => {
-    await add("me", SHOWS[0]);
+    await addShow("me", SHOWS[0]);
     await prisma.trackedShow.create({
       data: { userId: "other", showId: "100", status: "watchlist" },
     });

@@ -1,0 +1,14 @@
+{
+  "trailers": [
+    {
+      "seasonNumber": null,
+      "name": "Official Trailer",
+      "youtubeKey": "abc"
+    },
+    {
+      "seasonNumber": 2,
+      "name": "Season 2 Trailer",
+      "youtubeKey": "def"
+    }
+  ]
+}
