@@ -10,6 +10,12 @@ beforeEach(() => {
 });
 
 describe("toServiceFailure", () => {
+  it("calls a title TMDB doesn't have not_found, not a TMDB failure", () => {
+    expect(
+      toServiceFailure(new TmdbError("TMDB request failed (404).", 404)),
+    ).toMatchObject({ ok: false, code: "not_found" });
+  });
+
   it("calls a TMDB failure upstream and keeps its message", () => {
     expect(toServiceFailure(new TmdbError("Could not reach TMDB."))).toEqual({
       ok: false,

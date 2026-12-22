@@ -1,10 +1,9 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
-
 import { toActionResult, type ActionResult } from "@/lib/action-result";
 import { requireOnboardedSession } from "@/lib/auth";
 import type { CardDetails } from "@/lib/discover-types";
+import { revalidateShowViews } from "@/lib/revalidate";
 import * as discover from "@/lib/services/discover";
 
 // Discover, from the web.
@@ -14,14 +13,6 @@ import * as discover from "@/lib/services/discover";
 // here is what only the web needs: the session gate, which every action must
 // start with because actions are POST-able directly and the service trusts the
 // user id it is given; and the revalidation.
-//
-// A "use server" module may export only async functions, so the helper below
-// stays unexported.
-
-/** Same reasoning as `revalidateShowViews` in `app/actions.ts`. */
-function revalidateDiscoverViews() {
-  revalidatePath("/", "layout");
-}
 
 /** "Never suggest this again", for the caller. */
 export async function dismissSuggestion(
@@ -31,7 +22,7 @@ export async function dismissSuggestion(
   const { user } = await requireOnboardedSession();
 
   const result = await discover.dismissSuggestion(user.id, kind, tmdbId);
-  if (result.ok) revalidateDiscoverViews();
+  if (result.ok) revalidateShowViews();
 
   return toActionResult(result);
 }
@@ -43,7 +34,7 @@ export async function resetDismissedSuggestions(): Promise<
   const { user } = await requireOnboardedSession();
 
   const result = await discover.resetDismissedSuggestions(user.id);
-  if (result.ok) revalidateDiscoverViews();
+  if (result.ok) revalidateShowViews();
 
   return toActionResult(result);
 }

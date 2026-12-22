@@ -32,3 +32,11 @@ export function isTmdbMovieId(value: string): boolean {
 export function isEpisodeId(value: unknown): value is string {
   return typeof value === "string" && value.length > 0 && value.length <= 64;
 }
+
+/**
+ * A season's number: a whole number from 0, which TMDB uses for specials. Some
+ * shows number seasons by year, so the cap leaves room for four digits.
+ */
+export function isSeasonNumber(value: unknown): value is number {
+  return Number.isInteger(value) && Number(value) >= 0 && Number(value) <= 9999;
+}
