@@ -348,8 +348,8 @@ better mistake.
   that a refresh can't correct.
 - **Caching**: the last good response per screen is kept on disk and shown on
   launch while a fresh one loads. Reads only, never queued writes.
-- **Design**: Marquee tokens as a Swift `Color`/`Font` extension generated
-  from the design system's `tokens.json`, Inter Tight bundled (OFL) for titles,
+- **Design**: Marquee tokens in `Views/Theme.swift`, by hand from
+  `src/app/globals.css` (a dozen colours; a web test checks the two agree), Inter Tight bundled (OFL) for titles,
   SF Pro for body text, SF Symbols for icons. The tab bar is the system one, with
   Search in the search role. Each tab has its own `NavigationStack`, so a pushed
   screen keeps the bar: never hide it with `.toolbar(.hidden, for: .tabBar)`. The app icon is rendered from
@@ -423,8 +423,9 @@ here should live only in a conversation.
 
 - **Phase 1 is done**: every write is in `lib/services`. **Phase 2 is done**:
   sign-in and every read in section 2's table exist, on what every handler
-  shares (`lib/api`). Phase 3, the app itself, is next and waits for the owner's
-  go-ahead. There is no `ios/`, and no write endpoint until phase 4.
+  shares (`lib/api`). **Phase 3 has begun**: `ios/` has the project, sign-in, the
+  tab bar and Watching, read-only. Trying swipe to mark against the back gesture,
+  which needs a pushed show page, is the rest of it. No write endpoint until phase 4.
 - **Read first**: `AGENTS.md`, `docs/scope-ios.md`, this doc, then the design canvas.
   The canvas is private: ask the owner for the link or for exported screens.
   Artwork, titles and numbers on it are placeholders.
