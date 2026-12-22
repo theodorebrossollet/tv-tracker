@@ -78,8 +78,8 @@ src/lib/          prisma, tmdb (server-only), auth, queries, shows, format, logg
                   their coded twins for services, ServiceResult and
                   toServiceFailure, and toActionResult, which drops the code),
                   services/ (the writes themselves, one file per action module,
-                  shared with the coming iPhone API; ratings only so far, see
-                  "Services, in short"),
+                  shared with the coming iPhone API; ratings and rewatch so
+                  far, see "Services, in short"),
                   up-next (what the show page says when nothing aired is left
                   to watch, and NEXT_UP_QUEUE — which lives here rather than
                   beside its card for the reason below),
@@ -142,8 +142,8 @@ tests/            vitest
 Services, in short: a write's body lives in `src/lib/services/<area>.ts` as a
 function of `userId` plus the raw arguments, so the web and the iPhone app's API
 (`docs/technical-design-ios.md`, section 2) share one implementation. Being
-moved one action module at a time; ratings are done, the rest still hold their
-own bodies. Rules:
+moved one action module at a time; ratings and rewatch are done, the rest still
+hold their own bodies. Rules:
 
 - A service has NO gate: it trusts `userId`, so a caller passes only what a
   `require*` gate returned. The action keeps the gate and the `revalidatePath`,
@@ -212,14 +212,15 @@ and `show-header`'s `runNumber`/`startOver` props. Rules:
   may read the archive tables (`ShowRun`, `ArchivedEpisodeWatch`,
   `PastMovieWatch`) for current progress, finished/caught-up, Up Next or
   ratings. Ratings follow the current run (a restart or watch-again clears them).
-- Writes live in `src/app/rewatch-actions.ts`. Archive-and-clear is ONE
-  array-form `$transaction` using `INSERT … SELECT` (not read-then-write). The
+- Writes live in `src/lib/services/rewatch.ts`, called by
+  `src/app/rewatch-actions.ts`. Archive-and-clear is ONE array-form
+  `$transaction` using `INSERT … SELECT` (not read-then-write). The
   `ShowRun`/`PastMovieWatch` insert is CONDITIONAL in SQL and guards the
   statements after it, so a concurrent double submit never creates an empty run.
 - `resetShowHistory`/`resetMovieHistory` permanently delete the current AND
   archived history (ratings included) of one title, and work even when it is
   untracked. Each is one idempotent array-form `$transaction` scoped by
-  `user.id` (a second call is refused "Nothing to reset."); `watching` →
+  `userId` (a second call is refused "Nothing to reset."); `watching` →
   `watchlist` for a show, `watched` → `watchlist` (no date, no rating) for a
   movie, other statuses untouched. UI: the red "Reset history" row, last in
   both status sheets.
