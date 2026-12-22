@@ -184,9 +184,12 @@ describe("WatchAgainButton", () => {
     watchMovieAgain.mockResolvedValue({ ok: false, error: "Boom." });
     open();
     fireEvent.click(confirm());
-    await waitFor(() =>
-      expect(screen.getByRole("alert", { hidden: true })).toBeTruthy(),
-    );
+    // The message can show a moment before the sheet stops being pending, and
+    // Cancel does nothing until it has.
+    await waitFor(() => {
+      expect(screen.getByRole("alert", { hidden: true })).toBeTruthy();
+      expect((confirm() as HTMLButtonElement).disabled).toBe(false);
+    });
     fireEvent.click(
       screen.getByRole("button", { name: "Cancel", hidden: true }),
     );
