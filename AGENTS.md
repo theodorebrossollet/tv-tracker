@@ -81,8 +81,8 @@ src/lib/          prisma, tmdb (server-only), auth, queries, shows, format, logg
                   services/ (the writes themselves, one file per area, shared
                   with the coming iPhone API, see "Services, in short"),
                   api/ (what `/api/v1` handlers share: route.ts, error.ts,
-                  shape.ts (query results to responses), shows.ts (the id
-                  check the show routes share) and types.ts, the
+                  shape.ts (query results to responses), shows.ts and
+                  movies.ts (the id check each kind of route shares) and types.ts, the
                   contract; see "The API, in short"),
                   revalidate (revalidateShowViews, after any write),
                   availability (whereToWatch: which country to show, and where

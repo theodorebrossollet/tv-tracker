@@ -93,6 +93,7 @@ function movie(over: Partial<MovieDetail> = {}): MovieDetail {
   return {
     id: "603",
     title: "The Matrix",
+    backdropPath: null,
     posterPath: "/m.jpg",
     overview: "A hacker learns the truth.",
     releaseDate: new Date("1999-03-31T00:00:00Z"),

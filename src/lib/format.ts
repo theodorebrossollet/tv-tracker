@@ -247,6 +247,25 @@ export function showMetaLine(show: {
   return parts.length > 0 ? parts.join(" · ") : null;
 }
 
+/** The line under a movie's title: "2019 · 1h 35m · Drama". The year is UTC's. */
+export function movieMetaLine(movie: {
+  releaseDate: Date | null;
+  runtime: number | null;
+  genres: string | null;
+}): string | null {
+  const { releaseDate, runtime, genres } = movie;
+  const year =
+    releaseDate && !Number.isNaN(releaseDate.getTime())
+      ? String(releaseDate.getUTCFullYear())
+      : null;
+
+  return (
+    [year, runtime ? formatRuntime(runtime) : null, genres]
+      .filter(Boolean)
+      .join(" · ") || null
+  );
+}
+
 /**
  * Whether TMDB says the series itself is over, as opposed to between seasons.
  *

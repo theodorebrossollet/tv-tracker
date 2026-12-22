@@ -310,7 +310,8 @@ export interface StreamingService {
 }
 
 /**
- * `GET /api/v1/shows/:id/watch`, or `?country=GB` to browse another country.
+ * Where to watch a show or a movie, for one country.
+ * `GET /api/v1/shows/:id/watch`, or `?country=GB` to browse another.
  * Credit JustWatch wherever this is shown: TMDB requires it.
  */
 export interface WatchOptionsResponse {
@@ -339,7 +340,7 @@ export interface WatchOptionsResponse {
 }
 
 export interface Trailer {
-  /** Null for the show's own. */
+  /** Null for a movie's, and for a show's own. */
   seasonNumber: number | null;
   name: string;
   youtubeKey: string;
@@ -349,4 +350,68 @@ export interface Trailer {
 export interface ShowAboutResponse {
   /** The show's own first, then by season. Often empty. */
   trailers: Trailer[];
+}
+
+/** `GET /api/v1/movies/:id` */
+export interface MovieResponse {
+  id: string;
+  title: string;
+  backdropUrl: string | null;
+  posterUrl: string | null;
+  /** "2019 · 1h 35m · Drama" */
+  metaLine: string | null;
+  overview: string | null;
+  /** Release date. */
+  releaseDate: string | null;
+
+  /** Null when the movie isn't tracked. */
+  status: MovieStatus | null;
+  /** What `status` can be changed to by hand, in the order to list them. */
+  statusTargets: MovieStatus[];
+  /** A moment. */
+  watchedAt: string | null;
+  /** 1 to 10. */
+  rating: number | null;
+
+  /** Newest first; null when they couldn't be read. */
+  pastWatches: Array<{
+    /** A moment. */
+    watchedAt: string;
+    rating: number | null;
+  }> | null;
+  /** What "Reset history" would delete; null when there is nothing to. */
+  resetHistory: {
+    /** Watched now, so the movie also returns to the watchlist. */
+    watched: boolean;
+    /** Null when the past watches couldn't be read. */
+    pastWatches: number | null;
+  } | null;
+  /** Null when they couldn't be read: leave the button out. */
+  lists: ListMembership[] | null;
+}
+
+export interface CastMember {
+  id: number;
+  name: string;
+  character: string | null;
+  photoUrl: string | null;
+}
+
+/**
+ * `GET /api/v1/movies/:id/extras`, or `?country=GB` to browse another country.
+ * Each half is null when TMDB couldn't give it; losing both is an error.
+ */
+export interface MovieExtrasResponse {
+  details: {
+    tagline: string | null;
+    /** TMDB's, out of 10, to one decimal; null until there are votes. */
+    score: number | null;
+    /** The series of films it belongs to. */
+    collection: string | null;
+    directors: string[];
+    /** The first ten, by billing. */
+    cast: CastMember[];
+    trailer: Trailer | null;
+  } | null;
+  watch: WatchOptionsResponse | null;
 }

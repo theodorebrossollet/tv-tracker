@@ -14,15 +14,10 @@ import { RatingStrip } from "@/components/rating-strip";
 import { Trailer } from "@/components/trailer";
 import { WatchAgainButton } from "@/components/watch-again-button";
 import { limitFrom } from "@/components/show-more-link";
-import {
-  coveredAtHome,
-  findAlternateCountries,
-  parseProviderIds,
-} from "@/lib/alternate-countries";
 import { requireOnboardedSession } from "@/lib/auth";
-import { formatRuntime } from "@/lib/format";
+import { whereToWatch } from "@/lib/availability";
+import { movieMetaLine } from "@/lib/format";
 import { describeError, logger } from "@/lib/logger";
-import { pickCountry } from "@/lib/pick-country";
 import { getListsForTitle, getMovieDetail } from "@/lib/queries";
 import { movieResetHistory } from "@/lib/rewatch";
 import { isTmdbMovieId } from "@/lib/show-id";
@@ -110,52 +105,24 @@ export default async function MoviePage({
   }
   const availabilityKnown = countries.length > 0 || regions.length > 0;
 
-  const nameFor = (code: string) =>
-    regions.find((region) => region.code === code)?.name ?? code;
-  const hasSettingsCountry = countries.some(
-    (country) => country.code === settings.country,
-  );
-  const selectedCountry = pickCountry(
-    countries,
-    params_.country,
-    settings.country,
-  );
-  const countryOptions = countries.map((country) => ({
-    code: country.code,
-    name: nameFor(country.code),
-  }));
-
-  // Measured against the settings country, not the one being browsed: see the
-  // show page, which this mirrors.
-  const homeCountry = settings.country ?? undefined;
-  const providerIds = parseProviderIds(settings.providerIds);
-  const alternateCountries = coveredAtHome(countries, providerIds, homeCountry)
-    ? []
-    : findAlternateCountries(countries, providerIds, homeCountry);
+  const {
+    selected: selectedCountry,
+    options: countryOptions,
+    homeUnavailable,
+    elsewhere: alternateCountries,
+  } = whereToWatch(countries, regions, settings, params_.country);
   const altCountryLimit = limitFrom(
     params_,
     ALT_COUNTRY_PARAM,
     ALT_COUNTRY_PAGE_SIZE,
   );
-  const shownAlternateCountries = alternateCountries
-    .slice(0, altCountryLimit)
-    .map((country) => ({ ...country, name: nameFor(country.code) }));
+  const shownAlternateCountries = alternateCountries.slice(0, altCountryLimit);
 
   // Built from what the page already read. Offered whenever there is something
   // to delete, which includes an untracked movie that only has past watches.
   const resetHistory = movieResetHistory(movie.status, movie.pastWatches);
 
-  const year =
-    movie.releaseDate && !Number.isNaN(movie.releaseDate.getTime())
-      ? String(movie.releaseDate.getUTCFullYear())
-      : null;
-  const meta = [
-    year,
-    movie.runtime ? formatRuntime(movie.runtime) : null,
-    movie.genres,
-  ]
-    .filter(Boolean)
-    .join(" · ");
+  const meta = movieMetaLine(movie);
 
   return (
     <div className="pb-6 pt-3">
@@ -287,12 +254,8 @@ export default async function MoviePage({
             <Availability
               selected={selectedCountry}
               options={countryOptions}
-              selectedName={nameFor(selectedCountry.code)}
-              settingsCountryUnavailable={
-                settings.country && !hasSettingsCountry
-                  ? { code: settings.country, name: nameFor(settings.country) }
-                  : null
-              }
+              selectedName={selectedCountry.name}
+              settingsCountryUnavailable={homeUnavailable}
             />
           ) : (
             <p className="mt-8 rounded-2xl border border-dashed border-border px-5 py-8 text-center text-sm text-muted">

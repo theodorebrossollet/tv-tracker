@@ -127,7 +127,7 @@ Swift:
 | `GET /api/v1/shows/:id/watch?country=` | `getWatchProviders`, `getWatchRegions`, `whereToWatch` |
 | `GET /api/v1/shows/:id/about` | `getShowTrailer`, `getSeasonTrailers` |
 | `GET /api/v1/movies/:id` | `getMovieDetail`, `getListsForTitle` |
-| `GET /api/v1/movies/:id/extras` | `getMovieExtras`, `getMovieWatchProviders`, `getWatchRegions` |
+| `GET /api/v1/movies/:id/extras?country=` | `getMovieExtras`, `getMovieWatchProviders`, `getWatchRegions`, `whereToWatch` |
 | `GET /api/v1/search?q=&kind=&list=` | `searchSuggestions` |
 | `GET /api/v1/discover?kind=&short=&shuffle=` | `lib/discover.ts` (same seeded pick) |
 | `GET /api/v1/discover/:kind/:id` | `loadCardDetails` |
@@ -147,6 +147,8 @@ country gets the usual one, and the response names which it is: TMDB drops both,
 and a saved screen may still ask for it. When TMDB is down, `watch` and `about`
 are errors (`502`), so the app can say so and offer to try again. Ask for them
 after the show itself, not beside it: all three fetch a show nobody has opened yet.
+A movie's `extras` hold two such parts, the details and where to watch, and
+either can be missing (`null`) without the other; only losing both is an error.
 
 Writes are small verbs on resources: `PUT`/`DELETE
 /api/v1/episodes/:id/watched`, `PUT /api/v1/shows/:id/seasons/:n/watched`,
@@ -413,8 +415,9 @@ The planning and the building are done in separate sessions, so nothing needed
 here should live only in a conversation.
 
 - **Phase 1 is done**: every write is in `lib/services`. **Phase 2 has begun**:
-  login, logout, `me`, Watching, Library, the show page and what every handler
-  shares (`lib/api`) exist. The movie page is next, and waits for the owner's go-ahead. There is no `ios/`.
+  login, logout, `me`, Watching, Library, the show and movie pages and what every handler
+  shares (`lib/api`) exist. Search, Discover, lists and the settings options are
+  next, and wait for the owner's go-ahead. There is no `ios/`.
 - **Read first**: `AGENTS.md`, `docs/scope-ios.md`, this doc, then the design canvas.
   The canvas is private: ask the owner for the link or for exported screens.
   Artwork, titles and numbers on it are placeholders.
