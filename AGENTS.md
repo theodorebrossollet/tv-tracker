@@ -78,8 +78,8 @@ src/lib/          prisma, tmdb (server-only), auth, queries, shows, format, logg
                   their coded twins for services, ServiceResult and
                   toServiceFailure, and toActionResult, which drops the code),
                   services/ (the writes themselves, one file per action module,
-                  shared with the coming iPhone API; ratings, rewatch and
-                  Discover so far, see "Services, in short"),
+                  shared with the coming iPhone API; ratings, rewatch,
+                  Discover and lists so far, see "Services, in short"),
                   up-next (what the show page says when nothing aired is left
                   to watch, and NEXT_UP_QUEUE — which lives here rather than
                   beside its card for the reason below),
@@ -142,8 +142,8 @@ tests/            vitest
 Services, in short: a write's body lives in `src/lib/services/<area>.ts` as a
 function of `userId` plus the raw arguments, so the web and the iPhone app's API
 (`docs/technical-design-ios.md`, section 2) share one implementation. Being
-moved one action module at a time; ratings, rewatch and Discover are done, the
-rest still hold their own bodies. Rules:
+moved one action module at a time; ratings, rewatch, Discover and lists are
+done, the rest still hold their own bodies. Rules:
 
 - A service has NO gate: it trusts `userId`, so a caller passes only what a
   `require*` gate returned. The action keeps the gate and the `revalidatePath`,
@@ -168,9 +168,9 @@ overlay's per-result control), `add-to-list-button` (on movie and show pages).
 `searchSuggestions(query, listId?)` marks results `onList`. The "Lists" tab
 stays active for `/lists/...`. Rules:
 
-- Writes live in `src/app/list-actions.ts`; its rules are the ones in
-  `actions.ts`'s header (gate above each `try`, every call scoped by user,
-  arguments validated).
+- Writes live in `src/lib/services/lists.ts`, called by
+  `src/app/list-actions.ts`; rules are those in `actions.ts`'s header and
+  "Services, in short". The redirect after a delete stays in the action.
 - Limits: 50 lists per account, 500 items per list.
 - Adding to a list never touches Library tracking (it does cache an uncached
   title).
