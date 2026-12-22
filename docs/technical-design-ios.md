@@ -149,6 +149,13 @@ are errors (`502`), so the app can say so and offer to try again. Ask for them
 after the show itself, not beside it: all three fetch a show nobody has opened yet.
 A movie's `extras` hold two such parts, the details and where to watch, and
 either can be missing (`null`) without the other; only losing both is an error.
+The countries and services in `settings/options` work the same way.
+
+`kind` is `movie` or `show` everywhere, search included (the web's search says
+`tv`), and always travels with the id: TMDB numbers the two separately, so a
+movie and a show can share one. An unknown `kind` is a `400`. A Discover deck
+is the web's for the same filters all day; the app remembers which cards were
+passed over, as the browser does.
 
 Writes are small verbs on resources: `PUT`/`DELETE
 /api/v1/episodes/:id/watched`, `PUT /api/v1/shows/:id/seasons/:n/watched`,
@@ -396,7 +403,7 @@ additive, migrated on Turso before the merge that uses them.
    with the smallest (ratings). The web suite stays green throughout. Done.
 2. **API, read side + auth**: `requireApiSession`, login/logout/me, the read
    endpoints, fixtures, gate and isolation tests. `Session.client` migration.
-   One pull request each: sign-in and `me` (with the migration); Watching and
+   Done. One pull request each: sign-in and `me` (with the migration); Watching and
    Library; the show page; the movie page; search, Discover, lists and the
    settings options.
 3. **iOS skeleton on the phone**: project, sign-in, Watching read-only, installed
@@ -414,10 +421,10 @@ additive, migrated on Turso before the merge that uses them.
 The planning and the building are done in separate sessions, so nothing needed
 here should live only in a conversation.
 
-- **Phase 1 is done**: every write is in `lib/services`. **Phase 2 has begun**:
-  login, logout, `me`, Watching, Library, the show and movie pages and what every handler
-  shares (`lib/api`) exist. Search, Discover, lists and the settings options are
-  next, and wait for the owner's go-ahead. There is no `ios/`.
+- **Phase 1 is done**: every write is in `lib/services`. **Phase 2 is done**:
+  sign-in and every read in section 2's table exist, on what every handler
+  shares (`lib/api`). Phase 3, the app itself, is next and waits for the owner's
+  go-ahead. There is no `ios/`, and no write endpoint until phase 4.
 - **Read first**: `AGENTS.md`, `docs/scope-ios.md`, this doc, then the design canvas.
   The canvas is private: ask the owner for the link or for exported screens.
   Artwork, titles and numbers on it are placeholders.

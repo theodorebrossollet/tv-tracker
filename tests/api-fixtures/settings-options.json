@@ -1,0 +1,24 @@
+{
+  "countries": [
+    {
+      "code": "BE",
+      "name": "Belgium"
+    },
+    {
+      "code": "FR",
+      "name": "France"
+    }
+  ],
+  "services": [
+    {
+      "id": 8,
+      "name": "Streamly",
+      "logoUrl": "https://image.tmdb.org/t/p/w185/logo-8.jpg"
+    },
+    {
+      "id": 11,
+      "name": "Rentals",
+      "logoUrl": null
+    }
+  ]
+}

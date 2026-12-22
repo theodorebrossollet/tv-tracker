@@ -1,0 +1,25 @@
+{
+  "lists": [
+    {
+      "id": "together",
+      "name": "With Sam",
+      "trackSeparately": true,
+      "itemCount": 2,
+      "posterUrls": [
+        "https://image.tmdb.org/t/p/w185/poster-604.jpg",
+        "https://image.tmdb.org/t/p/w185/poster-603.jpg"
+      ]
+    },
+    {
+      "id": "personal",
+      "name": "Rainy days",
+      "trackSeparately": false,
+      "itemCount": 3,
+      "posterUrls": [
+        "https://image.tmdb.org/t/p/w185/poster-603.jpg",
+        "https://image.tmdb.org/t/p/w185/poster-604.jpg",
+        "https://image.tmdb.org/t/p/w185/poster-603.jpg"
+      ]
+    }
+  ]
+}

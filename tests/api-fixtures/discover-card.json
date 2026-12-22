@@ -1,0 +1,16 @@
+{
+  "overview": "Two brothers and a boat.",
+  "genres": "Drama",
+  "runtime": 104,
+  "cast": [
+    {
+      "id": 1,
+      "name": "Lena Voss",
+      "character": "Ana"
+    }
+  ],
+  "youtubeKey": "abc",
+  "services": [
+    "Streamly"
+  ]
+}

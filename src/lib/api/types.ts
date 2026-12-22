@@ -415,3 +415,114 @@ export interface MovieExtrasResponse {
   } | null;
   watch: WatchOptionsResponse | null;
 }
+
+/** A show or a movie. TMDB numbers them apart, so an id means nothing alone. */
+export type TitleKind = "movie" | "show";
+
+export interface SearchResult {
+  kind: TitleKind;
+  id: string;
+  title: string;
+  posterUrl: string | null;
+  /** Of release, or of the first episode. */
+  year: string | null;
+  /** Null when it isn't tracked. */
+  status: TrackStatus | MovieStatus | null;
+  /** Already on the list given as `?list=`; null when none was. */
+  onList: boolean | null;
+}
+
+/** `GET /api/v1/search?q=`, with `&kind=movie` or `show`, and `&list=<id>`. */
+export interface SearchResponse {
+  results: SearchResult[];
+}
+
+export interface DeckCard {
+  kind: TitleKind;
+  id: string;
+  title: string;
+  posterUrl: string | null;
+  year: string | null;
+  /** Why it is suggested; null for a title from the account's own watchlist. */
+  because: {
+    title: string;
+    /** 1 to 10, unrounded: a show's is an average. */
+    rating: number;
+  } | null;
+}
+
+/** `GET /api/v1/discover`, with `?kind=`, `?short=1` and `?shuffle=<n>`. */
+export interface DiscoverResponse {
+  cards: DeckCard[];
+  /** Too few titles are rated to suggest any: only own titles are dealt. */
+  needsRatings: boolean;
+  /** Suggestions were wanted and couldn't be had just now. */
+  recommendationsUnavailable: boolean;
+}
+
+/** `GET /api/v1/discover/:kind/:id` */
+export interface CardDetailsResponse {
+  overview: string | null;
+  genres: string | null;
+  /** Minutes; null for a show. */
+  runtime: number | null;
+  cast: Array<{ id: number; name: string; character: string | null }>;
+  youtubeKey: string | null;
+  /** Names of the services streaming it in the account's country. */
+  services: string[];
+}
+
+export interface ListSummary {
+  id: string;
+  name: string;
+  /** A "together" list: only its own ticks count, not what was watched. */
+  trackSeparately: boolean;
+  itemCount: number;
+  /** Up to three, newest title first. */
+  posterUrls: string[];
+}
+
+/** `GET /api/v1/lists` */
+export interface ListsResponse {
+  /** Newest first. */
+  lists: ListSummary[];
+}
+
+export interface ListItem {
+  /** What to tick or remove. */
+  itemId: string;
+  kind: TitleKind;
+  id: string;
+  title: string;
+  posterUrl: string | null;
+  year: string | null;
+  /** The account's own; null when it isn't tracked. */
+  status: TrackStatus | MovieStatus | null;
+  /** A show that is over and fully watched. False for a movie. */
+  finished: boolean;
+  /** Ticked off on this list. Means something only on a "together" list. */
+  ticked: boolean;
+  /** 1 to 10, unrounded: a show's is an average. */
+  rating: number | null;
+}
+
+/** `GET /api/v1/lists/:id` */
+export interface ListResponse {
+  id: string;
+  name: string;
+  trackSeparately: boolean;
+  /** Both newest first. */
+  toWatch: ListItem[];
+  watched: ListItem[];
+}
+
+/**
+ * `GET /api/v1/settings/options`. Each half is null when TMDB couldn't give
+ * it; losing both is an error.
+ */
+export interface SettingsOptionsResponse {
+  /** By name. */
+  countries: Country[] | null;
+  /** In the account's country, best known first. Several hundred. */
+  services: StreamingService[] | null;
+}

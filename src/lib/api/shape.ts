@@ -1,9 +1,15 @@
 import type {
+  CardDetailsResponse,
+  DeckCard as ApiDeckCard,
   LibraryMovie,
   LibraryShow,
+  ListItem,
   ListMembership,
+  ListResponse,
+  ListSummary as ApiListSummary,
   MovieExtrasResponse,
   MovieResponse,
+  SearchResult,
   ShowEpisode,
   ShowResponse,
   StreamingService,
@@ -13,6 +19,7 @@ import type {
   WatchOptionsResponse,
 } from "@/lib/api/types";
 import type { whereToWatch } from "@/lib/availability";
+import type { CardDetails, DeckCard } from "@/lib/discover-types";
 import {
   countdownTo,
   movieMetaLine,
@@ -23,6 +30,9 @@ import { backdropUrl, posterUrl, profileUrl } from "@/lib/images";
 import { movieStatusTargets } from "@/lib/movie-status";
 import type {
   getShowDetail,
+  ListDetail,
+  ListItemView,
+  ListSummary,
   MovieDetail,
   MovieSummary,
   TitleListMembership,
@@ -31,6 +41,7 @@ import type {
 } from "@/lib/queries";
 import { coverageText } from "@/lib/ratings";
 import { movieResetHistory, showResetHistoryOf } from "@/lib/rewatch";
+import type { SearchSuggestion } from "@/lib/services/search";
 import { seasonFrom } from "@/lib/show-tabs";
 import { statusTargets } from "@/lib/status-transitions";
 import type {
@@ -259,7 +270,7 @@ export function toShow(
   };
 }
 
-const toService = (provider: WatchProvider): StreamingService => ({
+export const toService = (provider: WatchProvider): StreamingService => ({
   id: provider.id,
   name: provider.name,
   logoUrl: posterUrl(provider.logoPath, "w185"),
@@ -339,5 +350,82 @@ export function toMovieDetails(
       name: extras.trailer.name,
       youtubeKey: extras.trailer.key,
     },
+  };
+}
+
+/** The web says "tv" in search and "show" everywhere else; the API, "show". */
+export function toSearchResult(result: SearchSuggestion): SearchResult {
+  return {
+    kind: result.kind === "tv" ? "show" : "movie",
+    id: result.id,
+    title: result.name,
+    posterUrl: posterUrl(result.posterPath, "w185"),
+    year: result.year,
+    status: result.status,
+    onList: result.onList ?? null,
+  };
+}
+
+/** A poster large enough to fill the card. */
+export function toDeckCard(card: DeckCard): ApiDeckCard {
+  return {
+    kind: card.kind,
+    id: card.id,
+    title: card.title,
+    posterUrl: posterUrl(card.posterPath, "w500"),
+    year: card.year,
+    because:
+      card.source === "recommended"
+        ? { title: card.becauseTitle, rating: card.becauseRating }
+        : null,
+  };
+}
+
+export function toCardDetails(details: CardDetails): CardDetailsResponse {
+  return {
+    overview: details.overview,
+    genres: details.genres,
+    runtime: details.runtime,
+    cast: details.cast.map(({ id, name, character }) => ({
+      id,
+      name,
+      character,
+    })),
+    youtubeKey: details.trailerKey,
+    services: details.providers,
+  };
+}
+
+export function toListSummary(list: ListSummary): ApiListSummary {
+  return {
+    id: list.id,
+    name: list.name,
+    trackSeparately: list.trackSeparately,
+    itemCount: list.itemCount,
+    posterUrls: list.posterPaths.flatMap((path) => posterUrl(path, "w185") ?? []),
+  };
+}
+
+const toListItem = (item: ListItemView): ListItem => ({
+  itemId: item.itemId,
+  kind: item.kind,
+  id: item.titleId,
+  title: item.title,
+  posterUrl: posterUrl(item.posterPath, "w342"),
+  year: item.year,
+  status: item.status,
+  finished: item.finished,
+  ticked: item.tickedAt !== null,
+  rating: item.rating,
+});
+
+/** `items` arrives in order, and filtering keeps it. */
+export function toList(list: ListDetail): ListResponse {
+  return {
+    id: list.id,
+    name: list.name,
+    trackSeparately: list.trackSeparately,
+    toWatch: list.items.filter((item) => !item.watched).map(toListItem),
+    watched: list.items.filter((item) => item.watched).map(toListItem),
   };
 }

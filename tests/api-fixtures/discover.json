@@ -1,0 +1,36 @@
+{
+  "cards": [
+    {
+      "kind": "movie",
+      "id": "50",
+      "title": "Salt",
+      "posterUrl": "https://image.tmdb.org/t/p/w500/poster-50.jpg",
+      "year": "2018",
+      "because": {
+        "title": "The Ferry",
+        "rating": 9
+      }
+    },
+    {
+      "kind": "show",
+      "id": "60",
+      "title": "The Pier",
+      "posterUrl": "https://image.tmdb.org/t/p/w500/poster-60.jpg",
+      "year": "2018",
+      "because": {
+        "title": "The Ferry",
+        "rating": 9
+      }
+    },
+    {
+      "kind": "movie",
+      "id": "4",
+      "title": "Low Tide",
+      "posterUrl": "https://image.tmdb.org/t/p/w500/poster-4.jpg",
+      "year": "2019",
+      "because": null
+    }
+  ],
+  "needsRatings": false,
+  "recommendationsUnavailable": false
+}
