@@ -1,0 +1,99 @@
+{
+  "hero": {
+    "id": "100",
+    "name": "Harbour Lights",
+    "status": "watching",
+    "airedCount": 3,
+    "watchedCount": 1,
+    "nextEpisode": {
+      "id": "100-s1e2",
+      "seasonNumber": 1,
+      "episodeNumber": 2,
+      "name": "Part 2",
+      "runtime": 48
+    },
+    "heroUrl": "https://image.tmdb.org/t/p/w1280/backdrop-100.jpg",
+    "thumbnailUrl": "https://image.tmdb.org/t/p/w300/still-100-2.jpg"
+  },
+  "continueWatching": [
+    {
+      "id": "200",
+      "name": "Night Ferry",
+      "status": "watching",
+      "airedCount": 2,
+      "watchedCount": 1,
+      "nextEpisode": {
+        "id": "200-s1e2",
+        "seasonNumber": 1,
+        "episodeNumber": 2,
+        "name": "Part 2",
+        "runtime": 48
+      },
+      "heroUrl": "https://image.tmdb.org/t/p/w500/poster-200.jpg",
+      "thumbnailUrl": "https://image.tmdb.org/t/p/w185/poster-200.jpg"
+    }
+  ],
+  "upcoming": [
+    {
+      "day": "2026-12-23",
+      "label": "Tomorrow",
+      "rows": [
+        {
+          "showId": "300",
+          "showName": "Paper Garden",
+          "posterUrl": "https://image.tmdb.org/t/p/w185/poster-300.jpg",
+          "status": "watchlist",
+          "airDate": "2026-12-23T05:00:00.000Z",
+          "detail": "S02E01–E03 · 3 episodes",
+          "moreCount": 0
+        }
+      ]
+    },
+    {
+      "day": "2026-12-24",
+      "label": "Thursday",
+      "rows": [
+        {
+          "showId": "100",
+          "showName": "Harbour Lights",
+          "posterUrl": "https://image.tmdb.org/t/p/w185/poster-100.jpg",
+          "status": "watching",
+          "airDate": "2026-12-24T05:00:00.000Z",
+          "detail": "S01E04 · Part 4",
+          "moreCount": 0
+        }
+      ]
+    },
+    {
+      "day": null,
+      "label": "Later",
+      "rows": [
+        {
+          "showId": "100",
+          "showName": "Harbour Lights",
+          "posterUrl": "https://image.tmdb.org/t/p/w185/poster-100.jpg",
+          "status": "watching",
+          "airDate": "2026-12-31T05:00:00.000Z",
+          "detail": "S01E05 · Part 5",
+          "moreCount": 1
+        }
+      ]
+    }
+  ],
+  "upcomingMovies": [
+    {
+      "id": "12",
+      "title": "Coming Soon",
+      "posterUrl": "https://image.tmdb.org/t/p/w185/poster-12.jpg",
+      "next": {
+        "kind": "cinema",
+        "date": "2026-12-26T05:00:00.000Z"
+      },
+      "later": {
+        "kind": "digital",
+        "date": "2027-03-01T05:00:00.000Z"
+      },
+      "label": "In 4 days"
+    }
+  ]
+}

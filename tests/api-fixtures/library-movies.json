@@ -1,0 +1,55 @@
+{
+  "type": "movies",
+  "watchlist": {
+    "released": [
+      {
+        "id": "11",
+        "title": "Out Now",
+        "posterUrl": "https://image.tmdb.org/t/p/w342/poster-11.jpg",
+        "status": "watchlist",
+        "releaseDate": "2026-11-20T05:00:00.000Z",
+        "runtime": 101,
+        "watchedAt": null,
+        "rating": null
+      }
+    ],
+    "notReleasedYet": [
+      {
+        "id": "12",
+        "title": "Coming Soon",
+        "posterUrl": "https://image.tmdb.org/t/p/w342/poster-12.jpg",
+        "status": "watchlist",
+        "releaseDate": "2026-12-26T05:00:00.000Z",
+        "runtime": 101,
+        "watchedAt": null,
+        "rating": null
+      }
+    ]
+  },
+  "archive": {
+    "watched": [
+      {
+        "id": "13",
+        "title": "Seen It",
+        "posterUrl": "https://image.tmdb.org/t/p/w342/poster-13.jpg",
+        "status": "watched",
+        "releaseDate": "1995-12-15T05:00:00.000Z",
+        "runtime": 101,
+        "watchedAt": "2026-12-19T22:30:00.000Z",
+        "rating": 9
+      }
+    ],
+    "notInterested": [
+      {
+        "id": "14",
+        "title": "No Thanks",
+        "posterUrl": "https://image.tmdb.org/t/p/w342/poster-14.jpg",
+        "status": "not_interested",
+        "releaseDate": null,
+        "runtime": 101,
+        "watchedAt": null,
+        "rating": null
+      }
+    ]
+  }
+}

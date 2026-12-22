@@ -27,3 +27,16 @@ export function splitHero(shows: TrackedShowSummary[]): {
     rest: [...shows.slice(0, index), ...shows.slice(index + 1)],
   };
 }
+
+/**
+ * Splits the watchlist into shows with an episode out and shows with none yet:
+ * those can't be started, so the Library lists them apart.
+ */
+export function splitByAired<T extends { airedCount: number }>(
+  shows: T[],
+): { ready: T[]; notOutYet: T[] } {
+  return {
+    ready: shows.filter((show) => show.airedCount > 0),
+    notOutYet: shows.filter((show) => show.airedCount === 0),
+  };
+}
