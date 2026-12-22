@@ -71,7 +71,7 @@ Two things have to change in the move, because the API depends on both:
   | `markEpisodeWatched`, `unmarkEpisodeWatched` | the episode id is a string of sane length (`rateEpisode` has the check to share) |
   | `setSeasonWatched` | the season is a whole number, `watched` is a boolean |
   | `updateNotificationPrefs` | `enabled` is a boolean |
-  | `updateCountry`, `searchSuggestions`, `loginWithPassword` | the text is a string before `.trim()` is called on it |
+  | `updateCountry`, `searchSuggestions`, `loginWithPassword`, `loginWithCode`, `changePassword`, `completeOnboarding` | the text is a string before `.trim()` is called on it, or its length is read |
   | those relying on `isTmdbShowId` / `isTmdbMovieId` alone | the id is a string: the regex accepts a number |
 
   The first row matters most. `unmarkEpisodeWatched` passes the id straight
@@ -89,9 +89,9 @@ a time, each a reviewable pull request, before any iOS code exists.
   checks as `loginWithPassword`, including `lib/login-throttle.ts` (counter
   incremented in the database, as the rule requires). On success it creates a
   `Session` row exactly like the web does (SHA-256 of a random token as the
-  id, 90-day sliding expiry) and returns the raw token once. `createSession`
-  does this and sets the cookie in one function today, so it splits: one half
-  creates the row and returns the token, the web's half sets the cookie.
+  id, 90-day sliding expiry) and returns the raw token once. `issueSession`
+  creates the row and returns the token; the web's half, `setSessionCookie`,
+  puts it in the cookie.
 - Every other `/api/v1` route reads `Authorization: Bearer <token>`, hashes
   it, and looks it up: `requireApiSession(request)` in `lib/auth.ts`, the
   header twin of `requireOnboardedSession()`. A session for an account that
@@ -379,7 +379,7 @@ additive, migrated on Turso before the merge that uses them.
 1. **Services refactor**: action bodies into `lib/services`, results with codes,
    the missing argument checks. One action module per pull request, starting
    with the smallest (ratings). The web suite stays green throughout. Done so
-   far: ratings, rewatch, Discover, lists.
+   far: ratings, rewatch, Discover, lists, accounts.
 2. **API, read side + auth**: `requireApiSession`, login/logout/me, the read
    endpoints, fixtures, gate and isolation tests. `Session.client` migration.
 3. **iOS skeleton on the phone**: project, sign-in, Watching read-only, installed
@@ -398,8 +398,8 @@ The planning and the building are done in separate sessions, so nothing needed
 here should live only in a conversation.
 
 - **Phase 1 is under way**, one module at a time, each waiting for the owner's
-  go-ahead. `lib/services` holds ratings, rewatch, Discover and lists; there
-  is no `/api/v1` and no `ios/`.
+  go-ahead. `lib/services` holds ratings, rewatch, Discover, lists and
+  accounts; there is no `/api/v1` and no `ios/`.
 - **Read first**: `AGENTS.md`, `docs/scope-ios.md`, this doc, then the design canvas.
   The canvas is private: ask the owner for the link or for exported screens.
   Artwork, titles and numbers on it are placeholders.
