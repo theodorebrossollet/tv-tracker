@@ -9,6 +9,7 @@ import {
 import {
   hashCode,
   issueSession,
+  newSession,
   type SessionClient,
   type SessionContext,
 } from "@/lib/auth";
@@ -118,35 +119,42 @@ export async function loginWithCode(
     // password" step first-login already goes through.
     const needsNewPassword = user.passwordHash !== null;
 
-    // The code proves ownership, so it clears any password lockout. That is
-    // what keeps a stranger from locking someone out of their own account by
-    // guessing at their nickname: the way back in never depended on the
-    // password.
-    await prisma.user.update({
-      where: { id: user.id },
-      data: {
-        failedLogins: 0,
-        lockedUntil: null,
-        ...(needsNewPassword ? { passwordHash: null } : {}),
-      },
-    });
-
-    // Recovering means the existing credentials can't be trusted — the whole
-    // reason to be here is that something went wrong with them. Every existing
-    // session goes before the new one is minted, so "sign in with your code"
-    // actually evicts whoever prompted it rather than joining them.
-    //
-    // Not done for a plain code sign-in: an account with no password set yet
-    // is mid-onboarding, not recovering, and has nothing worth evicting.
-    let revoked = 0;
-    if (needsNewPassword) {
-      ({ count: revoked } = await prisma.session.deleteMany({
-        where: { userId: user.id },
-      }));
-    }
-
     // Always the web: recovering an account and choosing a password stay there.
-    const token = await issueSession(user.id, "web");
+    const { token, data: session } = newSession(user.id, "web");
+
+    // One transaction, because this throws away the old way in before handing
+    // over the new one. Run separately, a failure at the last step (a late
+    // migration did it for real) left the account with no password, no sessions
+    // and no way in.
+    const [, , { count: revoked }] = await prisma.$transaction([
+      // The code proves ownership, so it clears any password lockout. That is
+      // what keeps a stranger from locking someone out of their own account by
+      // guessing at their nickname: the way back in never depended on the
+      // password.
+      prisma.user.update({
+        where: { id: user.id },
+        data: {
+          failedLogins: 0,
+          lockedUntil: null,
+          ...(needsNewPassword ? { passwordHash: null } : {}),
+        },
+      }),
+      prisma.session.create({ data: session }),
+      // Recovering means the existing credentials can't be trusted — the whole
+      // reason to be here is that something went wrong with them. Every session
+      // but the new one goes, so "sign in with your code" actually evicts
+      // whoever prompted it rather than joining them.
+      //
+      // Matches nothing on a plain code sign-in: an account with no password
+      // set yet is mid-onboarding, not recovering, and has nothing worth
+      // evicting.
+      prisma.session.deleteMany({
+        where: {
+          userId: user.id,
+          id: needsNewPassword ? { not: session.id } : { in: [] },
+        },
+      }),
+    ]);
 
     // The code itself is never logged — see the note in lib/logger.ts about
     // TMDB URLs, which applies with more force to a credential its owner

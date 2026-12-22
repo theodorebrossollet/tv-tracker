@@ -32,10 +32,31 @@ const missingTableViaRaw = Object.assign(
   { code: "P2010" },
 );
 
+const missingColumnOnInsert = Object.assign(
+  new Error("The column `client` does not exist in the current database."),
+  {
+    code: "P2022",
+    meta: {
+      modelName: "Session",
+      driverAdapterError: {
+        name: "DriverAdapterError",
+        cause: {
+          originalCode: "1",
+          originalMessage:
+            "SQLITE_ERROR: table main.Session has no column named client",
+          kind: "ColumnNotFound",
+          column: "client",
+        },
+      },
+    },
+  },
+);
+
 describe("isSchemaMismatch", () => {
   it("recognises a missing column and a missing table", () => {
     expect(isSchemaMismatch(missingColumnViaQuery)).toBe(true);
     expect(isSchemaMismatch(missingTableViaRaw)).toBe(true);
+    expect(isSchemaMismatch(missingColumnOnInsert)).toBe(true);
   });
 
   it("does not depend on the Prisma error code", () => {
@@ -76,6 +97,7 @@ describe("missingSchemaObject", () => {
   it("names what is missing, for the log line", () => {
     expect(missingSchemaObject(missingColumnViaQuery)).toBe("main.User.failedLogins");
     expect(missingSchemaObject(missingTableViaRaw)).toBe("Session");
+    expect(missingSchemaObject(missingColumnOnInsert)).toBe("main.Session.client");
   });
 
   it("says so rather than throwing when it cannot tell", () => {

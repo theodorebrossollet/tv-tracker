@@ -11,8 +11,9 @@
 //
 //   missing column, via the query API  → P2039
 //   missing table, via a raw query     → P2010
+//   missing column, on an insert       → P2022, worded differently
 //
-// Neither is the documented P2021/P2022, because the libSQL driver adapter
+// The first two aren't the documented P2021/P2022, because the libSQL driver adapter
 // reports these as generic adapter failures and nests the real cause under
 // `meta.driverAdapterError`. Matching on the code alone would have missed both.
 //
@@ -20,6 +21,13 @@
 // and the alternative is a check that silently matches nothing.
 
 const MISSING_SCHEMA = /no such (?:column|table):\s*([\w.]+)/i;
+
+/**
+ * What SQLite says instead when an *insert* names a column that isn't there.
+ * Missing this turned the `Session.client` migration being late into "Something
+ * went wrong" for everyone signing in.
+ */
+const MISSING_INSERT_COLUMN = /table ([\w.]+) has no column named (\w+)/i;
 
 /** Everything the error carries that might hold the driver's own message. */
 function errorText(error: unknown): string {
@@ -45,9 +53,19 @@ function errorText(error: unknown): string {
   return parts.join(" ");
 }
 
+/** `Table` or `Table.column`, or null when the error is about something else. */
+function missingObject(error: unknown): string | null {
+  const text = errorText(error);
+  const insert = MISSING_INSERT_COLUMN.exec(text);
+
+  return insert
+    ? `${insert[1]}.${insert[2]}`
+    : (MISSING_SCHEMA.exec(text)?.[1] ?? null);
+}
+
 /** True when a query failed because the schema lacks something the code wants. */
 export function isSchemaMismatch(error: unknown): boolean {
-  return MISSING_SCHEMA.test(errorText(error));
+  return missingObject(error) !== null;
 }
 
 /**
@@ -72,5 +90,5 @@ export const SCHEMA_MISMATCH_DIGEST = "SCHEMA_MISMATCH";
  * that nothing which might carry a secret gets logged. A column name cannot.
  */
 export function missingSchemaObject(error: unknown): string {
-  return MISSING_SCHEMA.exec(errorText(error))?.[1] ?? "unknown";
+  return missingObject(error) ?? "unknown";
 }

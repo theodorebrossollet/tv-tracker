@@ -401,7 +401,14 @@ Read the generated SQL rather than assuming.
 surfaces "The app is being updated" instead of the generic error, because the
 generic one sent debugging in the wrong direction for half an hour. The signal
 is the *driver's* message, not Prisma's error code: the libSQL adapter reports
-these as P2039/P2010, not the documented P2021/P2022.
+these as P2039/P2010, not the documented P2021/P2022. SQLite has two wordings,
+one for reading a missing column and one for inserting into it; both are matched.
+
+**Code sign-in replaces the old credentials in one transaction.**
+`loginWithCode` clears the password, ends the other sessions and creates the new
+one together. As separate writes, a late `Session.client` migration failed only
+the last of them, and locked the owner out of their own account. Anything else
+that gives up one way in for another goes in one `$transaction` too.
 
 This used to cover only server actions, via `toServiceFailure` — so a *page*
 that read a missing column threw during render, landed in `app/error.tsx`, and told the
