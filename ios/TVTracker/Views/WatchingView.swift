@@ -3,6 +3,7 @@ import SwiftUI
 /// What to watch next. Read-only for now: marking arrives with phase 4.
 struct WatchingView<Profile: View>: View {
     let store: ScreenStore<WatchingResponse>
+    let open: @MainActor (ShowLink) -> Void
     @ViewBuilder let profile: Profile
 
     /// As many rows as the web shows, and adds, at a time.
@@ -29,7 +30,11 @@ struct WatchingView<Profile: View>: View {
         List {
             Group {
                 if let hero = screen.hero {
-                    WatchingHero(show: hero, topInset: topInset) { header }
+                    WatchingHero(show: hero, topInset: topInset) {
+                        open(ShowLink(id: hero.id))
+                    } header: {
+                        header
+                    }
                 } else {
                     header
                         .padding(.horizontal, 16)
@@ -44,7 +49,7 @@ struct WatchingView<Profile: View>: View {
                 } else if !screen.continueWatching.isEmpty {
                     SectionTitle("Continue watching")
                     ForEach(screen.continueWatching) { show in
-                        ContinueRow(show: show)
+                        RowButton { open(ShowLink(id: show.id)) } label: { ContinueRow(show: show) }
                     }
                 }
 
@@ -103,7 +108,9 @@ struct WatchingView<Profile: View>: View {
                 .padding(.bottom, 2)
 
             ForEach(section.rows) { row in
-                UpcomingEpisodeRow(row: row, showsDate: section.day == nil)
+                RowButton { open(ShowLink(id: row.showId)) } label: {
+                    UpcomingEpisodeRow(row: row, showsDate: section.day == nil)
+                }
             }
         }
 
@@ -133,20 +140,15 @@ struct WatchingView<Profile: View>: View {
     }
 }
 
-private struct SectionTitle: View {
-    let text: String
-
-    init(_ text: String) {
-        self.text = text
-    }
+/// A whole row that opens something. Not a `NavigationLink`, which adds an arrow
+/// of its own inside a list.
+private struct RowButton<Label: View>: View {
+    let action: @MainActor () -> Void
+    @ViewBuilder let label: Label
 
     var body: some View {
-        Text(text)
-            .font(.sectionTitle)
-            .accessibilityAddTraits(.isHeader)
-            .padding(.horizontal, 16)
-            .padding(.top, 36)
-            .padding(.bottom, 8)
+        Button(action: action) { label.contentShape(.rect) }
+            .buttonStyle(.plain)
     }
 }
 
@@ -187,7 +189,7 @@ private struct ContinueRow: View {
         guard let next = show.nextEpisode else {
             return show.airedCount > 0 ? "Caught up" : "No episodes aired yet"
         }
-        return [Format.episode(next), next.name].compactMap { $0 }.joined(separator: " · ")
+        return [Format.episode(next.seasonNumber, next.episodeNumber), next.name].compactMap { $0 }.joined(separator: " · ")
     }
 }
 

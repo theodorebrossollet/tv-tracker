@@ -4,8 +4,8 @@ import Foundation
 
 enum Format {
     /// "S2 · E7"
-    static func episode(_ episode: NextEpisode) -> String {
-        "S\(episode.seasonNumber) · E\(episode.episodeNumber)"
+    static func episode(_ season: Int, _ number: Int) -> String {
+        "S\(season) · E\(number)"
     }
 
     /// 49 is "49m", 95 is "1h 35m".

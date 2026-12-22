@@ -38,6 +38,23 @@ struct ProgressTrack: View {
     }
 }
 
+struct SectionTitle: View {
+    let text: String
+
+    init(_ text: String) {
+        self.text = text
+    }
+
+    var body: some View {
+        Text(text)
+            .font(.sectionTitle)
+            .accessibilityAddTraits(.isHeader)
+            .padding(.horizontal, 16)
+            .padding(.top, 36)
+            .padding(.bottom, 8)
+    }
+}
+
 /// An empty section of a screen that has others.
 struct EmptyNote: View {
     let title: String

@@ -4,6 +4,7 @@ struct MainTabs: View {
     let session: Session
     @State private var watching: ScreenStore<WatchingResponse>
     @State private var me: ScreenStore<MeResponse>
+    @State private var watchingPath: [ShowLink] = []
     @Environment(\.scenePhase) private var scenePhase
 
     init(session: Session) {
@@ -15,9 +16,12 @@ struct MainTabs: View {
     var body: some View {
         TabView {
             Tab("Watching", systemImage: "play.tv") {
-                NavigationStack {
-                    WatchingView(store: watching) {
+                NavigationStack(path: $watchingPath) {
+                    WatchingView(store: watching, open: { watchingPath.append($0) }) {
                         ProfileMenu(nickname: me.screen?.nickname, signOut: session.signOut)
+                    }
+                    .navigationDestination(for: ShowLink.self) { link in
+                        ShowView(link: link, session: session)
                     }
                 }
             }
@@ -28,6 +32,9 @@ struct MainTabs: View {
                 NotBuiltYet(name: "Search")
             }
         }
+        // iOS 27 puts Search in the bar with the others unless choosing it also
+        // starts a search; this keeps it in its own circle, as on iOS 26.
+        .tabViewSearchActivation(.searchTabSelection)
         .onChange(of: scenePhase, initial: true) {
             guard scenePhase == .active else { return }
             Task { await watching.loadIfOld() }

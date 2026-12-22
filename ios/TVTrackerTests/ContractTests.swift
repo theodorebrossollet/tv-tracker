@@ -34,6 +34,28 @@ struct ContractTests {
         #expect(CalendarDay.short(movie.next.date, now: movie.next.date) == "26 Dec")
     }
 
+    @Test func show() throws {
+        let show: ShowResponse = try APIClient.decode(fixture("show"))
+        #expect(show.name == "Harbour Lights")
+        #expect(show.metaLine == "2024–present · HBO · Drama")
+        #expect(show.progress == 0.75)
+
+        let season = try #require(show.season)
+        #expect(season.seasonNumber == 2)
+        #expect(season.episodes.map(\.watched) == [true, false, false])
+        #expect(season.episodes.map(\.aired) == [true, true, false])
+        #expect(season.episodes[0].runtime == 48)
+        #expect(season.episodes[2].airDate != nil)
+    }
+
+    /// A show with no episodes yet has no season and no dates.
+    @Test func showWithNothingOut() throws {
+        let show: ShowResponse = try APIClient.decode(
+            Data(#"{"id":"1","name":"New","airedCount":0,"watchedCount":0,"season":null}"#.utf8))
+        #expect(show.season == nil)
+        #expect(show.progress == 0)
+    }
+
     @Test func meAndLoginAndError() throws {
         let me: MeResponse = try APIClient.decode(fixture("me"))
         #expect(me.nickname == "Robin")
