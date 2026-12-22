@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { isTmdbMovieId, isTmdbShowId } from "@/lib/show-id";
+import { isEpisodeId, isTmdbMovieId, isTmdbShowId } from "@/lib/show-id";
 
 describe("show id validation", () => {
   it("accepts a plain TMDB id", () => {
@@ -43,4 +43,18 @@ describe("movie id validation", () => {
     expect(isTmdbMovieId("1?x")).toBe(false);
     expect(isTmdbMovieId("")).toBe(false);
   });
+});
+
+describe("isEpisodeId", () => {
+  it("accepts text of 1 to 64 characters", () => {
+    expect(isEpisodeId("62085")).toBe(true);
+    expect(isEpisodeId("x".repeat(64))).toBe(true);
+  });
+
+  it.each(["", "x".repeat(65), 62085, null, undefined, {}, ["62085"]])(
+    "refuses %j",
+    (bad) => {
+      expect(isEpisodeId(bad)).toBe(false);
+    },
+  );
 });

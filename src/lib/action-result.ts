@@ -14,13 +14,52 @@ import { TmdbError } from "@/lib/tmdb";
 // boundary to be doing.
 //
 // Deliberately NOT a `"use server"` file: those may only export async
-// functions, and this exports a type and two synchronous helpers. Importing it
+// functions, and this exports types and synchronous helpers. Importing it
 // into an action module is fine — only that module's own exports become
 // endpoints.
 
 export interface ActionResult {
   ok: boolean;
   error?: string;
+}
+
+/**
+ * Why a service refused or failed, for a caller that can't read a sentence.
+ * The iPhone app's API turns it into an HTTP status; the web shows `error`.
+ *
+ * - `invalid`: an argument is malformed
+ * - `not_found`: the thing named isn't there, or isn't the caller's
+ * - `not_allowed`: well-formed, but the current state rules it out
+ * - `limited`: a cap or a cooldown
+ * - `upstream`: TMDB failed
+ * - `updating`: the database is behind the code
+ * - `unexpected`: anything else
+ */
+export type ResultCode =
+  | "invalid"
+  | "not_found"
+  | "not_allowed"
+  | "limited"
+  | "upstream"
+  | "updating"
+  | "unexpected";
+
+export interface ServiceFailure {
+  ok: false;
+  code: ResultCode;
+  /** A sentence safe to show the user. */
+  error: string;
+}
+
+/** What a write in `lib/services` returns. */
+export type ServiceResult = { ok: true } | ServiceFailure;
+
+/**
+ * A service result as a server action returns it: the same answer without the
+ * code, which nothing in the browser reads.
+ */
+export function toActionResult(result: ServiceResult): ActionResult {
+  return result.ok ? { ok: true } : { ok: false, error: result.error };
 }
 
 /**
@@ -37,10 +76,13 @@ export function isUniqueConstraintError(error: unknown): boolean {
   );
 }
 
-/** Turns an unexpected failure into a message safe to show the user. */
-export function toResult(error: unknown): ActionResult {
+/** Turns an unexpected failure into a code and a message safe to show the user. */
+export function toServiceFailure(error: unknown): ServiceFailure {
   if (error instanceof TmdbError) {
-    return { ok: false, error: error.message };
+    // 429 is our own hourly allowance (`NewShowLimitError`, `NewMovieLimitError`)
+    // or TMDB's rate limit. Either way the answer is to wait.
+    const code = error.status === 429 ? "limited" : "upstream";
+    return { ok: false, code, error: error.message };
   }
 
   // A deploy that landed before its migration. Split out from the generic
@@ -52,10 +94,23 @@ export function toResult(error: unknown): ActionResult {
 
     return {
       ok: false,
+      code: "updating",
       error: "The app is being updated. Please try again in a minute.",
     };
   }
 
   logger.error("action.failed", describeError(error));
-  return { ok: false, error: "Something went wrong. Please try again." };
+  return {
+    ok: false,
+    code: "unexpected",
+    error: "Something went wrong. Please try again.",
+  };
+}
+
+/**
+ * The same without the code, for the actions whose bodies haven't moved to
+ * `lib/services` yet.
+ */
+export function toResult(error: unknown): ActionResult {
+  return toActionResult(toServiceFailure(error));
 }

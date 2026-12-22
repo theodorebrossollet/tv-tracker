@@ -22,7 +22,8 @@ nothing else) is scoped separately in `docs/scope-v2.md` and
 `docs/technical-design-v2.md` — read those before touching auth, per-user data,
 or the manifest/service worker. A SwiftUI iPhone app (v3: a JSON API, bearer
 sessions, push) is scoped in `docs/scope-ios.md` and
-`docs/technical-design-ios.md`, in prep and not built.
+`docs/technical-design-ios.md`; only its first step, the services refactor, has
+begun.
 
 ## Commands
 
@@ -73,7 +74,12 @@ src/components/   UI; search is an overlay here, NOT a route
 src/lib/          prisma, tmdb (server-only), auth, queries, shows, format, logger,
                   search-params (the URL params any screen is allowed to read),
                   action-result (ActionResult + toResult, shared by all five
-                  action modules; deliberately not "use server"),
+                  action modules; deliberately not "use server"; also
+                  their coded twins for services, ServiceResult and
+                  toServiceFailure, and toActionResult, which drops the code),
+                  services/ (the writes themselves, one file per action module,
+                  shared with the coming iPhone API; ratings only so far, see
+                  "Services, in short"),
                   up-next (what the show page says when nothing aired is left
                   to watch, and NEXT_UP_QUEUE — which lives here rather than
                   beside its card for the reason below),
@@ -133,6 +139,20 @@ public/sw.js      service worker: caches the app shell ONLY (see below)
 tests/            vitest
 ```
 
+Services, in short: a write's body lives in `src/lib/services/<area>.ts` as a
+function of `userId` plus the raw arguments, so the web and the iPhone app's API
+(`docs/technical-design-ios.md`, section 2) share one implementation. Being
+moved one action module at a time; ratings are done, the rest still hold their
+own bodies. Rules:
+
+- A service has NO gate: it trusts `userId`, so a caller passes only what a
+  `require*` gate returned. The action keeps the gate and the `revalidatePath`,
+  and calls the service between them.
+- A service checks every argument at runtime, scopes every Prisma call by
+  `userId`, imports `server-only`, and never calls `revalidatePath`.
+- Every refusal carries a `code`. The action drops it with `toActionResult`, so
+  the browser gets what it always did.
+
 Movies, in short: Library's `type` param (`?type=movies`, in KNOWN_PARAMS)
 selects Shows or Movies. Movies have their own hourly new-title allowance
 (60, `NEW_MOVIES_PER_HOUR`), separate from shows' 20. `searchSuggestions`
@@ -167,8 +187,9 @@ Ratings, in short: 1–10 whole numbers on `TrackedMovie.rating` and
 one to clear), `rating-value` ("★ 8", averages "★ 7.4"), `season-rating-line`,
 the rating UI in `episode-row`, and `show-header`'s `rating` prop. Rules:
 
-- Writes live in `src/app/rating-actions.ts` (`rateMovie`, `rateEpisode`);
-  rules are those in `actions.ts`'s header. Never creates a record: only
+- Writes live in `src/lib/services/ratings.ts`, called by
+  `src/app/rating-actions.ts` (`rateMovie`, `rateEpisode`); rules are those in
+  `actions.ts`'s header and "Services, in short". Never creates a record: only
   something already watched can be rated.
 - Season and show ratings are DERIVED, never stored. A show's rating is the
   mean of its season averages (each season counts equally; seasons with no
