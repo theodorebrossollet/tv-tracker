@@ -84,8 +84,14 @@ export function isUniqueConstraintError(error: unknown): boolean {
 export function toServiceFailure(error: unknown): ServiceFailure {
   if (error instanceof TmdbError) {
     // 429 is our own hourly allowance (`NewShowLimitError`, `NewMovieLimitError`)
-    // or TMDB's rate limit. Either way the answer is to wait.
-    const code = error.status === 429 ? "limited" : "upstream";
+    // or TMDB's rate limit. Either way the answer is to wait. A 404 is TMDB
+    // working and having no such title, so trying again won't help.
+    const code =
+      error.status === 429
+        ? "limited"
+        : error.status === 404
+          ? "not_found"
+          : "upstream";
     return { ok: false, code, error: error.message };
   }
 
@@ -112,8 +118,8 @@ export function toServiceFailure(error: unknown): ServiceFailure {
 }
 
 /**
- * The same without the code, for the actions whose bodies haven't moved to
- * `lib/services` yet.
+ * The same without the code, for the few actions with no service behind them
+ * because only the web has what they change: a cookie.
  */
 export function toResult(error: unknown): ActionResult {
   return toActionResult(toServiceFailure(error));

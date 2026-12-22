@@ -48,8 +48,8 @@ valid input doesn't change. Then:
 The services import `server-only`. They never call `revalidatePath` (a
 request from the API has no page cache to invalidate on the phone; the web's
 cache is revalidated by the handler calling `revalidateShowViews()` after a
-write, so the PWA isn't stale after a write from the phone; that helper is
-private to `actions.ts` today and moves to a shared module for this).
+write, so the PWA isn't stale after a write from the phone; it is in
+`lib/revalidate.ts` for this).
 
 Two things have to change in the move, because the API depends on both:
 
@@ -61,12 +61,12 @@ Two things have to change in the move, because the API depends on both:
   `unexpected`), set by `toServiceFailure` and by each refusal. The web goes on
   showing `error`: a server action drops the code (`toActionResult`), so what
   reaches the browser is unchanged and the action tests, which compare whole
-  results, stay as they are. `toResult` keeps returning no code, for the modules
-  that haven't moved yet.
-- **Every argument is checked at runtime.** Most actions do this already. These
-  rely on their TypeScript types, which a JSON body doesn't respect:
+  results, stay as they are. `toResult` keeps returning no code, for the two
+  actions with no service (`logout`, `setViewMode`), which only change a cookie.
+- **Every argument is checked at runtime.** Most actions did this already. These
+  relied on their TypeScript types, which a JSON body doesn't respect:
 
-  | Action | Missing check |
+  | Action | Check added |
   |---|---|
   | `markEpisodeWatched`, `unmarkEpisodeWatched` | the episode id is a string of sane length (`rateEpisode` has the check to share) |
   | `setSeasonWatched` | the season is a whole number, `watched` is a boolean |
@@ -378,8 +378,7 @@ additive, migrated on Turso before the merge that uses them.
 0. **Prep (now)**: this doc, the scope and the design canvas, all three settled.
 1. **Services refactor**: action bodies into `lib/services`, results with codes,
    the missing argument checks. One action module per pull request, starting
-   with the smallest (ratings). The web suite stays green throughout. Done so
-   far: ratings, rewatch, Discover, lists, accounts.
+   with the smallest (ratings). The web suite stays green throughout. Done.
 2. **API, read side + auth**: `requireApiSession`, login/logout/me, the read
    endpoints, fixtures, gate and isolation tests. `Session.client` migration.
 3. **iOS skeleton on the phone**: project, sign-in, Watching read-only, installed
@@ -397,9 +396,8 @@ additive, migrated on Turso before the merge that uses them.
 The planning and the building are done in separate sessions, so nothing needed
 here should live only in a conversation.
 
-- **Phase 1 is under way**, one module at a time, each waiting for the owner's
-  go-ahead. `lib/services` holds ratings, rewatch, Discover, lists and
-  accounts; there is no `/api/v1` and no `ios/`.
+- **Phase 1 is done**: every write is in `lib/services`. Phase 2 is next and
+  waits for the owner's go-ahead; there is no `/api/v1` and no `ios/`.
 - **Read first**: `AGENTS.md`, `docs/scope-ios.md`, this doc, then the design canvas.
   The canvas is private: ask the owner for the link or for exported screens.
   Artwork, titles and numbers on it are placeholders.

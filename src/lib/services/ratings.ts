@@ -17,7 +17,7 @@ import { isEpisodeId, isTmdbMovieId } from "@/lib/show-id";
 // Rating never creates a record. Only an existing watched row can carry a
 // rating, so "rate" can't be used to mark something watched; and a rating goes
 // away with the watched mark (see `setMovieStatus`, `unmarkEpisodeWatched` and
-// `setSeasonWatched` in `app/actions.ts`).
+// `setSeasonWatched` in `library.ts`).
 
 const NOT_WATCHED = {
   ok: false,

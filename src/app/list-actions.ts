@@ -1,11 +1,11 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { toActionResult, type ActionResult } from "@/lib/action-result";
 import { requireOnboardedSession } from "@/lib/auth";
 import type { ListKind } from "@/lib/lists";
+import { revalidateShowViews } from "@/lib/revalidate";
 import * as lists from "@/lib/services/lists";
 
 // Personal lists, from the web.
@@ -15,14 +15,6 @@ import * as lists from "@/lib/services/lists";
 // session gate, which every action must start with because actions are POST-able
 // directly and the service trusts the user id it is given; the revalidation;
 // and the redirect after a delete.
-//
-// A "use server" module may export only async functions, so the helper below
-// stays unexported.
-
-/** Same reasoning as `revalidateShowViews` in `app/actions.ts`. */
-function revalidateListViews() {
-  revalidatePath("/", "layout");
-}
 
 /** Makes a new empty list and returns its id. */
 export async function createList(
@@ -32,7 +24,7 @@ export async function createList(
   const { user } = await requireOnboardedSession();
 
   const result = await lists.createList(user.id, name, trackSeparately);
-  if (result.ok) revalidateListViews();
+  if (result.ok) revalidateShowViews();
 
   return toActionResult(result);
 }
@@ -45,7 +37,7 @@ export async function updateList(
   const { user } = await requireOnboardedSession();
 
   const result = await lists.updateList(user.id, listId, changes);
-  if (result.ok) revalidateListViews();
+  if (result.ok) revalidateShowViews();
 
   return toActionResult(result);
 }
@@ -57,7 +49,7 @@ export async function deleteList(listId: string): Promise<ActionResult> {
   const result = await lists.deleteList(user.id, listId);
   if (!result.ok) return toActionResult(result);
 
-  revalidateListViews();
+  revalidateShowViews();
   // The action's response re-renders the CURRENT route, which is now the page
   // of a list that no longer exists — a visible not-found before a client-side
   // push could land. Redirecting from the action replaces that render. It
@@ -74,7 +66,7 @@ export async function addToList(
   const { user } = await requireOnboardedSession();
 
   const result = await lists.addToList(user.id, listId, kind, titleId);
-  if (result.ok) revalidateListViews();
+  if (result.ok) revalidateShowViews();
 
   return toActionResult(result);
 }
@@ -87,7 +79,7 @@ export async function removeFromList(
   const { user } = await requireOnboardedSession();
 
   const result = await lists.removeFromList(user.id, listId, itemId);
-  if (result.ok) revalidateListViews();
+  if (result.ok) revalidateShowViews();
 
   return toActionResult(result);
 }
@@ -101,7 +93,7 @@ export async function setListItemWatched(
   const { user } = await requireOnboardedSession();
 
   const result = await lists.setListItemWatched(user.id, listId, itemId, watched);
-  if (result.ok) revalidateListViews();
+  if (result.ok) revalidateShowViews();
 
   return toActionResult(result);
 }

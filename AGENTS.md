@@ -60,7 +60,8 @@ push an empty commit for it.
 ## Where things are
 
 ```
-src/app/          routes; actions.ts holds the Library writes, account-actions.ts
+src/app/          routes; actions.ts holds the Library writes, search and
+                  settings, account-actions.ts
                   the account ones, list-actions.ts the list ones and
                   rating-actions.ts the rating ones and rewatch-actions.ts
                   (startShowOver, watchMovieAgain, resetShowHistory,
@@ -73,14 +74,13 @@ src/app/          routes; actions.ts holds the Library writes, account-actions.t
 src/components/   UI; search is an overlay here, NOT a route
 src/lib/          prisma, tmdb (server-only), auth, queries, shows, format, logger,
                   search-params (the URL params any screen is allowed to read),
-                  action-result (ActionResult + toResult, shared by all five
-                  action modules; deliberately not "use server"; also
-                  their coded twins for services, ServiceResult and
-                  toServiceFailure, and toActionResult, which drops the code),
-                  services/ (the writes themselves, one file per action module,
-                  shared with the coming iPhone API; ratings, rewatch,
-                  Discover, lists and accounts so far, see "Services, in
-                  short"),
+                  action-result (what actions and services return; deliberately
+                  not "use server": ServiceResult and toServiceFailure carry a
+                  code, toActionResult drops it, toResult is for the actions
+                  with no service),
+                  services/ (the writes themselves, one file per area, shared
+                  with the coming iPhone API, see "Services, in short"),
+                  revalidate (revalidateShowViews, after any write),
                   up-next (what the show page says when nothing aired is left
                   to watch, and NEXT_UP_QUEUE — which lives here rather than
                   beside its card for the reason below),
@@ -142,9 +142,10 @@ tests/            vitest
 
 Services, in short: a write's body lives in `src/lib/services/<area>.ts` as a
 function of `userId` plus the raw arguments, so the web and the iPhone app's API
-(`docs/technical-design-ios.md`, section 2) share one implementation. Being
-moved one action module at a time; ratings, rewatch, Discover, lists and
-accounts are done; the Library writes in `actions.ts` are left. Rules:
+(`docs/technical-design-ios.md`, section 2) share one implementation. The
+only actions with no service are `logout` and `setViewMode`, which change a
+cookie. `actions.ts` calls three: `library.ts`, `search.ts`, `settings.ts`.
+Rules:
 
 - A service has NO gate: it trusts `userId`, so a caller passes only what a
   `require*` gate returned. The action keeps the gate and the `revalidatePath`,
@@ -153,6 +154,8 @@ accounts are done; the Library writes in `actions.ts` are left. Rules:
   `userId`, imports `server-only`, and never calls `revalidatePath`.
 - Every refusal carries a `code`. The action drops it with `toActionResult`, so
   the browser gets what it always did.
+- Where a success can mean "it was already so", the service returns `changed`,
+  and the action skips the revalidation when it is false.
 - A sign-in service returns the session's raw token; the action puts it in the
   cookie (`setSessionCookie`) and never returns it. A refusal's code there
   reveals no more than its sentence: wrong and malformed get the same one.
@@ -383,8 +386,8 @@ generic one sent debugging in the wrong direction for half an hour. The signal
 is the *driver's* message, not Prisma's error code: the libSQL adapter reports
 these as P2039/P2010, not the documented P2021/P2022.
 
-This used to cover only server actions, via `toResult` — so a *page* that read
-a missing column threw during render, landed in `app/error.tsx`, and told the
+This used to cover only server actions, via `toServiceFailure` — so a *page*
+that read a missing column threw during render, landed in `app/error.tsx`, and told the
 user "This is usually TMDB being unreachable". That is exactly the
 wrong-direction debugging the check exists to prevent, and it happened for real
 the day `Settings.providerIds` shipped ahead of its migration: every page
@@ -487,7 +490,8 @@ reintroduced `<text>` or `font-family`, because nothing else would.
 The shared `APP_PASSWORD` gate is gone; every action opens with
 `requireOnboardedSession()` and scopes its Prisma calls by the userId it
 returns. Both halves are required. The gate goes *above* each `try` block —
-`redirect` throws, and `toResult` would swallow it into a generic error.
+`redirect` throws, and `toResult` would swallow it into a generic error. The
+Prisma calls are in `lib/services`, which trust that userId.
 
 **Per-user data is scoped by hand, not by the schema.** `Show.tracked` and
 `Episode.watched` are lists, one entry per user, so a read that forgets its
