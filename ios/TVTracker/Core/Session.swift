@@ -50,7 +50,7 @@ final class Session {
 
     /// Fetches a screen, and keeps a copy of it when `copy` names one.
     func load<Screen: Decodable & Sendable>(
-        _ path: String, query: URLQueryItem? = nil, copy: String? = nil
+        _ path: String, query: [URLQueryItem] = [], copy: String? = nil
     ) async throws -> Screen {
         let (screen, data): (Screen, Data) = try await signedIn { [client] token in
             try await client.get(path, query: query, token: token)
@@ -61,7 +61,7 @@ final class Session {
 
     /// Changes something, and returns how things stand after it.
     func write<Answer: Decodable & Sendable>(
-        _ method: String, _ path: String, query: URLQueryItem? = nil, body: Data? = nil
+        _ method: String, _ path: String, query: [URLQueryItem] = [], body: Data? = nil
     ) async throws -> Answer {
         let (answer, _): (Answer, Data) = try await signedIn { [client] token in
             try await client.write(method, path, query: query, body: body, token: token)

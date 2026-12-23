@@ -434,7 +434,8 @@ here should live only in a conversation.
   begun**, one pull request each: marking episodes (done: `lib/api/episodes.ts`,
   `Core/Screens.swift`); the rest of the show page and the movie page (done,
   except adding either to a list, which comes with Lists); Library (done:
-  `Core/Library.swift`); Search; Lists; Discover; profile and settings.
+  `Core/Library.swift`); Search (done, except adding to a list:
+  `Core/TitleSearch.swift`); Lists; Discover; profile and settings.
 - **Read first**: `AGENTS.md`, `docs/scope-ios.md`, this doc, then the design canvas.
   The canvas is private: ask the owner for the link or for exported screens.
   Artwork, titles and numbers on it are placeholders.

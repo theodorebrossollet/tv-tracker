@@ -98,7 +98,7 @@ final class ScreenStore<Screen: Decodable & Sendable> {
             repeat {
                 asked = updates
                 answer = try await session.load(
-                    path, query: query, copy: query == home ? copy : nil)
+                    path, query: [query].compactMap { $0 }, copy: query == home ? copy : nil)
             } while asked != updates
             screen = answer
             loadedAt = .now

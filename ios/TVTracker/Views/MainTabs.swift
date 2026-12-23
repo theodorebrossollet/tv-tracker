@@ -11,6 +11,7 @@ struct MainTabs: View {
     @State private var screens: Screens
     @State private var watchingPath: [TitleLink] = []
     @State private var libraryPath: [TitleLink] = []
+    @State private var searchPath: [TitleLink] = []
     @Environment(\.scenePhase) private var scenePhase
 
     init(session: Session) {
@@ -33,7 +34,9 @@ struct MainTabs: View {
             Tab("Discover", systemImage: "sparkles") { NotBuiltYet(name: "Discover") }
             Tab("Lists", systemImage: "list.bullet") { NotBuiltYet(name: "Lists") }
             Tab("Search", systemImage: "magnifyingglass", role: .search) {
-                NotBuiltYet(name: "Search")
+                titles($searchPath) {
+                    SearchView(screens: screens) { open($0, on: $searchPath) }
+                }
             }
         }
         // iOS 27 puts Search in the bar with the others unless choosing it also

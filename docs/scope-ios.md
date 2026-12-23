@@ -141,6 +141,9 @@ Choices made while drawing, to confirm on a phone:
   tap on "On watchlist" removes the movie, which is easy to do by accident.
 - **Search's field sits at the bottom**, where iOS 26 puts it for a tab bar
   with a search role.
+- **Only a title just added from Search can be taken off there.** The web's
+  button also removes one that was already tracked, which for a watched movie
+  deletes its date and rating. Those show their status instead.
 - **A trailer plays in place**, in the same YouTube player as the web's, and shows
   the title's own artwork until then, so YouTube hears nothing before the tap.
   "Open in YouTube" stays beside it, because some videos only play there.
