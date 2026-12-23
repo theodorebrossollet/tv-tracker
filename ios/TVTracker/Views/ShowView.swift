@@ -101,7 +101,7 @@ struct ShowView: View {
                 case .watch:
                     WatchPart(store: screens.watchOptions(id))
                 case .about:
-                    AboutPart(show: show, store: screens.about(id))
+                    AboutPart(show: show, store: screens.about(id), site: screens.site)
                 }
             }
             .listRowInsets(EdgeInsets())

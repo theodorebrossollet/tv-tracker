@@ -71,6 +71,8 @@ struct ContractTests {
         let about: ShowAboutResponse = try APIClient.decode(fixture("show-about"))
         #expect(about.trailers.map(\.label) == ["Show", "Season 2"])
         #expect(about.trailers[0].url?.absoluteString == "https://www.youtube.com/watch?v=abc")
+        // The player the website uses, which waits for a tap before it exists.
+        #expect(about.trailers[0].playerPage.contains("https://www.youtube-nocookie.com/embed/abc?"))
     }
 
     /// A show with no episodes yet has no season and no dates.

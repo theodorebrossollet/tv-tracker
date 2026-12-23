@@ -282,6 +282,22 @@ struct Trailer: Decodable, Sendable, Identifiable {
     var id: String { youtubeKey }
     var label: String { seasonNumber.map { "Season \($0)" } ?? "Show" }
     var url: URL? { URL(string: "https://www.youtube.com/watch?v=\(youtubeKey)") }
+
+    /// A page that is only the player, and the one the website uses. The server
+    /// lets no key through that isn't letters, digits, "-" and "_".
+    var playerPage: String {
+        """
+        <!doctype html>
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <style>
+        html, body { margin: 0; height: 100%; background: #000 }
+        iframe { display: block; border: 0; width: 100%; height: 100% }
+        </style>
+        <iframe src="https://www.youtube-nocookie.com/embed/\(youtubeKey)?autoplay=1&playsinline=1&rel=0"
+          allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowfullscreen
+          referrerpolicy="strict-origin-when-cross-origin"></iframe>
+        """
+    }
 }
 
 struct ShowAboutResponse: Decodable, Sendable {
