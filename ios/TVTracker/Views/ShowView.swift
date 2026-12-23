@@ -95,7 +95,7 @@ struct ShowView: View {
                 }
                 .padding(.horizontal, 16)
                 .padding(.top, 8)
-                sections
+                TabRow(selected: $section)
 
                 switch section {
                 case .episodes:
@@ -127,34 +127,6 @@ struct ShowView: View {
                 StaleNotice(failure: failure)
             }
         }
-    }
-
-    private var sections: some View {
-        HStack(spacing: 22) {
-            ForEach(Section.allCases) { choice in
-                Button {
-                    section = choice
-                } label: {
-                    Text(choice.rawValue)
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(choice == section ? Theme.foreground : Theme.muted)
-                        .frame(minHeight: 44)
-                        .overlay(alignment: .bottom) {
-                            if choice == section {
-                                Rectangle().fill(Theme.accent).frame(height: 2)
-                            }
-                        }
-                        .contentShape(.rect)
-                }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(choice == section ? .isSelected : [])
-            }
-            Spacer(minLength: 0)
-        }
-        .overlay(alignment: .bottom) { Rectangle().fill(Theme.border).frame(height: 1) }
-        .padding(.horizontal, 16)
-        .padding(.top, 8)
-        .padding(.bottom, 8)
     }
 
     // MARK: Episodes

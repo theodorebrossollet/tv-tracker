@@ -73,6 +73,10 @@ enum CalendarDay {
         date.formatted(style(for: date, now: now))
     }
 
+    static func year(_ date: Date) -> String {
+        String(utc.component(.year, from: date))
+    }
+
     /// "2026-12-24" as "Thu 24 Dec".
     static func long(_ day: String, now: Date = .now) -> String {
         guard let date = try? Date("\(day)T12:00:00.000Z", strategy: .iso8601WithMilliseconds)

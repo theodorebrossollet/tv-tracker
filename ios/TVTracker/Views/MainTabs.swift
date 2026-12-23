@@ -10,6 +10,7 @@ struct MainTabs: View {
     let session: Session
     @State private var screens: Screens
     @State private var watchingPath: [TitleLink] = []
+    @State private var libraryPath: [TitleLink] = []
     @Environment(\.scenePhase) private var scenePhase
 
     init(session: Session) {
@@ -20,19 +21,15 @@ struct MainTabs: View {
     var body: some View {
         TabView {
             Tab("Watching", systemImage: "play.tv") {
-                NavigationStack(path: $watchingPath) {
-                    WatchingView(screens: screens, open: open) {
-                        ProfileMenu(nickname: screens.me.screen?.nickname, signOut: session.signOut)
-                    }
-                    .navigationDestination(for: TitleLink.self) { link in
-                        switch link {
-                        case .show(let id): ShowView(id: id, screens: screens)
-                        case .movie(let id): MovieView(id: id, screens: screens)
-                        }
-                    }
+                titles($watchingPath) {
+                    WatchingView(screens: screens, open: { open($0, on: $watchingPath) }) { profile }
                 }
             }
-            Tab("Library", systemImage: "books.vertical") { NotBuiltYet(name: "Library") }
+            Tab("Library", systemImage: "books.vertical") {
+                titles($libraryPath) {
+                    LibraryView(screens: screens, open: { open($0, on: $libraryPath) }) { profile }
+                }
+            }
             Tab("Discover", systemImage: "sparkles") { NotBuiltYet(name: "Discover") }
             Tab("Lists", systemImage: "list.bullet") { NotBuiltYet(name: "Lists") }
             Tab("Search", systemImage: "magnifyingglass", role: .search) {
@@ -60,10 +57,28 @@ struct MainTabs: View {
         }
     }
 
-    private func open(_ link: TitleLink) {
+    private var profile: some View {
+        ProfileMenu(nickname: screens.me.screen?.nickname, signOut: session.signOut)
+    }
+
+    /// A tab whose titles open their pages in it.
+    private func titles<Root: View>(
+        _ path: Binding<[TitleLink]>, @ViewBuilder root: () -> Root
+    ) -> some View {
+        NavigationStack(path: path) {
+            root().navigationDestination(for: TitleLink.self) { link in
+                switch link {
+                case .show(let id): ShowView(id: id, screens: screens)
+                case .movie(let id): MovieView(id: id, screens: screens)
+                }
+            }
+        }
+    }
+
+    private func open(_ link: TitleLink, on path: Binding<[TitleLink]>) {
         // Every visit starts at the season being watched.
         if case .show(let id) = link { screens.show(id).forgetQuery() }
-        watchingPath.append(link)
+        path.wrappedValue.append(link)
     }
 }
 

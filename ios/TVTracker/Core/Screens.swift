@@ -84,6 +84,8 @@ struct Refusal: Equatable {
 final class Screens {
     let watching: ScreenStore<WatchingResponse>
     let me: ScreenStore<MeResponse>
+    let libraryShows: ScreenStore<LibraryShowsResponse>
+    let libraryMovies: ScreenStore<LibraryMoviesResponse>
     /// Shows opened since launch, so going back to one finds it as it was left.
     @ObservationIgnored private var shows: [String: ScreenStore<ShowResponse>] = [:]
     @ObservationIgnored private var watchOptions: [String: ScreenStore<WatchOptionsResponse>] = [:]
@@ -112,6 +114,8 @@ final class Screens {
         self.session = session
         watching = ScreenStore("watching", session: session)
         me = ScreenStore("me", session: session)
+        libraryShows = ScreenStore("library", query: .type("shows"), session: session)
+        libraryMovies = ScreenStore("library", query: .type("movies"), session: session)
     }
 
     var site: URL { session.site }
@@ -199,6 +203,7 @@ final class Screens {
         // After a success, for what the answer doesn't carry, such as the order.
         // After a failure, because the change may have been saved and only the
         // answer lost.
+        outdate(libraryShows)
         async let watching: Void = watching.load()
         async let page: Void? = show?.load()
         _ = await (watching, page)
@@ -214,7 +219,7 @@ final class Screens {
         let page = show(showId)
         // Starting over goes back to the first season; the rest stay put.
         page.stay(on: change == .startOver ? nil : page.screen?.season.map { .season($0.seasonNumber) })
-        return await save(change.request(showId: showId), to: page)
+        return await save(change.request(showId: showId), to: page, in: libraryShows)
     }
 
     /// The same for a movie.
@@ -223,13 +228,16 @@ final class Screens {
         changingMovies[movieId] = change
         defer { changingMovies[movieId] = nil }
 
-        return await save(change.request(movieId: movieId), to: movie(movieId))
+        return await save(
+            change.request(movieId: movieId), to: movie(movieId), in: libraryMovies)
     }
 
-    private func save<Page>(_ request: ChangeRequest, to page: ScreenStore<Page>) async -> Bool {
+    private func save<Page, Library>(
+        _ request: ChangeRequest, to page: ScreenStore<Page>, in library: ScreenStore<Library>
+    ) async -> Bool {
         refusal = nil
         do {
-            try await send(request, to: page)
+            try await send(request, to: page, in: library)
             return true
         } catch {
             guard let error = error as? APIError else { return false }
@@ -237,7 +245,7 @@ final class Screens {
             // It may have been saved and only the answer lost.
             page.update { _ in }
             Task { await page.load() }
-            reloadWatching()
+            reloadLists(library)
             return false
         }
     }
@@ -248,7 +256,8 @@ final class Screens {
         let page = show(showId)
         await Task {
             do {
-                try await send(ChangeRequest("POST", "\(Self.path(showId))/refresh"), to: page)
+                try await send(
+                    ChangeRequest("POST", "\(Self.path(showId))/refresh"), to: page, in: libraryShows)
             } catch let error as APIError {
                 // The page itself may still be had, and says so when it isn't.
                 await page.load()
@@ -260,7 +269,9 @@ final class Screens {
     }
 
     /// Sends a change whose answer is the whole page.
-    private func send<Page>(_ request: ChangeRequest, to page: ScreenStore<Page>) async throws {
+    private func send<Page, Library>(
+        _ request: ChangeRequest, to page: ScreenStore<Page>, in library: ScreenStore<Library>
+    ) async throws {
         let asked = page.updates
         let answer: Page = try await session.write(
             request.method, request.path, query: page.query, body: request.body)
@@ -271,13 +282,21 @@ final class Screens {
             page.update { _ in }
             await page.load()
         }
-        reloadWatching()
+        reloadLists(library)
     }
 
-    /// For a change whose answer doesn't say what it did to that screen.
-    private func reloadWatching() {
+    /// For a change whose answer doesn't say what it did to those screens.
+    private func reloadLists<Library>(_ library: ScreenStore<Library>) {
         watching.update { _ in }
         Task { await watching.load() }
+        outdate(library)
+    }
+
+    /// Fetches a screen again if it has been opened, so going back to it shows
+    /// the change. Otherwise it is fetched when it is.
+    private func outdate<Screen>(_ store: ScreenStore<Screen>) {
+        store.update { _ in }
+        if store.screen != nil { Task { await store.load() } }
     }
 
     private func settle(_ answer: EpisodeWatchedResponse) {
@@ -295,6 +314,10 @@ final class Screens {
 extension URLQueryItem {
     static func season(_ number: Int) -> URLQueryItem {
         URLQueryItem(name: "season", value: String(number))
+    }
+
+    static func type(_ name: String) -> URLQueryItem {
+        URLQueryItem(name: "type", value: name)
     }
 
     static func country(_ code: String) -> URLQueryItem {

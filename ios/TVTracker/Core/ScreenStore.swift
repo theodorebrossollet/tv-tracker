@@ -11,16 +11,21 @@ final class ScreenStore<Screen: Decodable & Sendable> {
     /// Why the last attempt failed; nil once one succeeds.
     private(set) var failure: APIError?
 
-    /// Which season or country to ask for; nil for the server's own choice.
+    /// What to ask for: another season or country, when one was picked.
     @ObservationIgnored private(set) var query: URLQueryItem?
     @ObservationIgnored private let path: String
+    /// What it asks for until something is picked; nil for the server's own
+    /// choice. Anything else is looked at in passing, so no copy of it is kept.
+    @ObservationIgnored private let home: URLQueryItem?
     @ObservationIgnored private let session: Session
     @ObservationIgnored private var running: Task<Void, Never>?
     /// Counts changes, so an answer asked for before one can be told apart.
     @ObservationIgnored private(set) var updates = 0
 
-    init(_ path: String, session: Session) {
+    init(_ path: String, query: URLQueryItem? = nil, session: Session) {
         self.path = path
+        home = query
+        self.query = query
         self.session = session
     }
 
@@ -30,6 +35,9 @@ final class ScreenStore<Screen: Decodable & Sendable> {
         if failure == nil, let loadedAt, abs(now.timeIntervalSince(loadedAt)) < 60 { return }
         await load()
     }
+
+    /// What its saved copy is called: two stores can share a path.
+    private var copy: String { [path, home?.value].compactMap { $0 }.joined(separator: "/") }
 
     /// Fetches now. A second call while one runs waits for it. The fetch has its
     /// own task because SwiftUI cancels a pull-to-refresh whose view redraws.
@@ -56,8 +64,8 @@ final class ScreenStore<Screen: Decodable & Sendable> {
 
     /// Back to the server's own choice, the next time it comes on screen.
     func forgetQuery() {
-        guard query != nil else { return }
-        query = nil
+        guard query != home else { return }
+        query = home
         updates += 1
         loadedAt = nil
     }
@@ -67,7 +75,7 @@ final class ScreenStore<Screen: Decodable & Sendable> {
     /// copy predates it too.
     func update(_ change: (inout Screen) -> Void) {
         updates += 1
-        session.cache.expire(path)
+        session.cache.expire(copy)
         if var screen {
             change(&screen)
             self.screen = screen
@@ -89,7 +97,8 @@ final class ScreenStore<Screen: Decodable & Sendable> {
             var answer: Screen
             repeat {
                 asked = updates
-                answer = try await session.load(path, query: query)
+                answer = try await session.load(
+                    path, query: query, copy: query == home ? copy : nil)
             } while asked != updates
             screen = answer
             loadedAt = .now
@@ -103,7 +112,7 @@ final class ScreenStore<Screen: Decodable & Sendable> {
 
     private func showSavedCopy() {
         guard
-            let saved = session.cache.read(path),
+            let saved = session.cache.read(copy),
             let screen: Screen = try? APIClient.decode(saved.data)
         else { return }
         self.screen = screen
