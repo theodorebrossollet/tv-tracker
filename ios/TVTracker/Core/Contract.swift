@@ -231,6 +231,44 @@ struct SearchResponse: Decodable, Sendable {
     let results: [SearchResult]
 }
 
+struct DeckCard: Decodable, Sendable {
+    struct Because: Decodable, Sendable {
+        let title: String
+        /// 1 to 10; a show's is an average.
+        let rating: Double
+    }
+
+    let kind: TitleKind
+    let id: String
+    let title: String
+    let posterUrl: URL?
+    let year: String?
+    /// Why it is suggested; nil for a title from the account's own watchlist.
+    let because: Because?
+
+    var key: TitleKey { TitleKey(kind: kind, id: id) }
+}
+
+struct DiscoverResponse: Decodable, Sendable {
+    var cards: [DeckCard]
+    /// Too few titles are rated to suggest any: only own titles are dealt.
+    let needsRatings: Bool
+    let recommendationsUnavailable: Bool
+}
+
+/// What a card adds once it is on screen. The title's page has the rest.
+struct CardDetailsResponse: Decodable, Sendable {
+    /// Minutes; nil for a show.
+    let runtime: Int?
+    /// Names of the services streaming it in the account's country.
+    let services: [String]
+}
+
+struct DismissedResponse: Decodable, Sendable {
+    let kind: TitleKind
+    let id: String
+}
+
 struct ListSummary: Decodable, Sendable, Identifiable {
     let id: String
     let name: String

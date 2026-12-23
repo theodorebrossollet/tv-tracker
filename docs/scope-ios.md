@@ -158,6 +158,8 @@ Choices made while drawing, to confirm on a phone:
 - **A list opens as rows**, because the posters have no room for ticks, and the
   phone keeps its own choice. "Mark watched" and "Remove from list" are in a
   row's menu.
+- **A Discover card opens the title's page for its details**, where the web's
+  unfolds. The card itself says how long a movie is and which services stream it.
 - **Smaller-looking controls keep a 44pt touch area** around them (chips,
   episode checks, the avatar).
 
