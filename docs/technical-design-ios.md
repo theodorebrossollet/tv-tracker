@@ -166,7 +166,8 @@ status, next episode to watch), because marking one from Watching has to put the
 next one in its place. The writes made only from the show page (all of the above
 but the first, and `refresh`) answer with that whole page, for the `?season=` on
 screen: one change moves counts, averages, what is next and which statuses are
-on offer.
+on offer. A movie's writes (`PUT`/`DELETE` on `/api/v1/movies/:id/status` and
+`/rating`, `POST /api/v1/movies/:id/watch-again`) answer with the movie page.
 
 Rules carried over:
 
@@ -431,8 +432,8 @@ here should live only in a conversation.
   shares (`lib/api`). **Phase 3 is done**: the project, sign-in, the tab
   bar, Watching and a first show page run on the owner's iPhone. **Phase 4 has
   begun**, one pull request each: marking episodes (done: `lib/api/episodes.ts`,
-  `Core/Screens.swift`); the rest of the show page (done, except adding it to a
-  list, which comes with Lists); the movie page; Library;
+  `Core/Screens.swift`); the rest of the show page and the movie page (done,
+  except adding either to a list, which comes with Lists); Library;
   Search; Lists; Discover; profile and settings.
 - **Read first**: `AGENTS.md`, `docs/scope-ios.md`, this doc, then the design canvas.
   The canvas is private: ask the owner for the link or for exported screens.

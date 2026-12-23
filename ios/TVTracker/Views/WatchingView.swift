@@ -3,7 +3,7 @@ import SwiftUI
 /// What to watch next.
 struct WatchingView<Profile: View>: View {
     let screens: Screens
-    let open: @MainActor (ShowLink) -> Void
+    let open: @MainActor (TitleLink) -> Void
     @ViewBuilder let profile: Profile
 
     /// As many rows as the web shows, and adds, at a time.
@@ -36,7 +36,7 @@ struct WatchingView<Profile: View>: View {
                         show: hero,
                         topInset: topInset,
                         marking: isMarking(hero),
-                        open: { open(ShowLink(id: hero.id)) },
+                        open: { open(.show(hero.id)) },
                         mark: { mark(hero) }
                     ) { header }
                 } else {
@@ -56,7 +56,7 @@ struct WatchingView<Profile: View>: View {
                         ContinueRow(
                             show: show,
                             marking: isMarking(show),
-                            open: { open(ShowLink(id: show.id)) },
+                            open: { open(.show(show.id)) },
                             mark: { mark(show) }
                         )
                         .swipeActions(edge: .leading, allowsFullSwipe: true) {
@@ -146,7 +146,7 @@ struct WatchingView<Profile: View>: View {
                 .padding(.bottom, 2)
 
             ForEach(section.rows) { row in
-                RowButton { open(ShowLink(id: row.showId)) } label: {
+                RowButton { open(.show(row.showId)) } label: {
                     UpcomingEpisodeRow(row: row, showsDate: section.day == nil)
                 }
             }
@@ -168,7 +168,9 @@ struct WatchingView<Profile: View>: View {
             SectionTitle("Upcoming movies")
 
             ForEach(movies.prefix(movieLimit)) { movie in
-                UpcomingMovieRow(movie: movie, labelHolds: labelsHold)
+                RowButton { open(.movie(movie.id)) } label: {
+                    UpcomingMovieRow(movie: movie, labelHolds: labelsHold)
+                }
             }
 
             MoreButton(left: movies.count - movieLimit, step: Self.pageSize) {

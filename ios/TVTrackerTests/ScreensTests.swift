@@ -378,6 +378,104 @@ extension ServerTests {
             #expect(screens.refusal == nil)
         }
 
+        // MARK: Changes from a movie's page
+
+        private func movie(_ status: String, rating: Int? = nil) throws -> Data {
+            var movie = try #require(
+                try JSONSerialization.jsonObject(with: fixture("movie")) as? [String: Any])
+            movie["status"] = status
+            movie["rating"] = rating ?? NSNull()
+            return try JSONSerialization.data(withJSONObject: movie)
+        }
+
+        private func serveMovie(_ write: @escaping () throws -> (Int, Data)) throws {
+            let movie = try fixture("movie")
+            let watching = try fixture("watching")
+            FakeServer.answer = { request in
+                if request.httpMethod != "GET" { return try write() }
+                return (200, request.url!.path().hasSuffix("/watching") ? watching : movie)
+            }
+        }
+
+        @Test func everyMovieChangeHasItsRequest() throws {
+            func line(_ change: MovieChange) -> String {
+                let request = change.request(movieId: "603")
+                let body = request.body.map { String(decoding: $0, as: UTF8.self) }
+                return [request.method, request.path, body].compactMap { $0 }.joined(separator: " ")
+            }
+            #expect(
+                line(.status(.notInterested)) == #"PUT movies/603/status {"status":"not_interested"}"#)
+            #expect(line(.untrack) == "DELETE movies/603/status")
+            #expect(line(.rating(9)) == #"PUT movies/603/rating {"rating":9}"#)
+            #expect(line(.rating(nil)) == "DELETE movies/603/rating")
+            #expect(line(.watchAgain) == "POST movies/603/watch-again")
+        }
+
+        @Test func aMovieChangeShowsItsAnswerAndUpdatesWatching() async throws {
+            let listed = try movie("watchlist")
+            try serveMovie { (200, listed) }
+            let store = screens.movie("603")
+            await store.load()
+            FakeServer.requests = []
+
+            #expect(await screens.changeMovie("603", .status(.watchlist)))
+            await screens.watching.load()
+
+            #expect(asked.first == "PUT movies/603/status")
+            #expect(asked.contains("GET watching"))
+            #expect(!asked.contains("GET movies/603"))
+            #expect(store.screen?.status == .watchlist)
+            #expect(screens.changingMovies.isEmpty)
+        }
+
+        /// "Watch again" sent twice would log two watches.
+        @Test func aSecondMovieChangeIsIgnoredWhileOneIsOnItsWay() async throws {
+            let again = try movie("watched")
+            try serveMovie {
+                Thread.sleep(forTimeInterval: 0.3)
+                return (200, again)
+            }
+            let first = Task { await screens.changeMovie("603", .watchAgain) }
+            try await Task.sleep(for: .milliseconds(100))
+            #expect(screens.changingMovies["603"] == .watchAgain)
+            // A show with the same number is another title.
+            #expect(screens.changing.isEmpty)
+            #expect(await screens.changeMovie("603", .watchAgain) == false)
+            #expect(await first.value)
+            #expect(sent.filter { $0.hasPrefix("POST") }.count == 1)
+        }
+
+        @Test func aRefusedMovieChangeSaysWhyAndLooksAgain() async throws {
+            try serveMovie { throw URLError(.notConnectedToInternet) }
+            await screens.movie("603").load()
+            FakeServer.requests = []
+
+            #expect(await screens.changeMovie("603", .rating(4)) == false)
+            await screens.movie("603").load()
+
+            #expect(screens.refusal == Refusal(message: APIError.offline.message))
+            #expect(screens.movie("603").screen?.rating == 9)
+            #expect(screens.changingMovies.isEmpty)
+            #expect(asked.contains("GET movies/603"))
+        }
+
+        @Test func aMovieChangeShowsAtOnce() throws {
+            let movie: MovieResponse = try APIClient.decode(fixture("movie"))
+            #expect(movie.with(nil).rating == 9)
+            #expect(movie.with(.watchAgain).rating == 9)
+            #expect(movie.with(.rating(4)).rating == 4)
+            #expect(movie.with(.rating(nil)).rating == nil)
+
+            let listed = movie.with(.status(.watchlist))
+            #expect(listed.status == .watchlist)
+            // They go with the watch.
+            #expect(listed.watchedAt == nil && listed.rating == nil)
+            #expect(listed.with(.status(.watched)).watchedAt != nil)
+
+            let gone = movie.with(.untrack)
+            #expect(gone.status == nil && gone.watchedAt == nil && gone.rating == nil)
+        }
+
         @Test func unmarkingTakesTheRatingAndTheSeasonsCount() throws {
             var show: ShowResponse = try APIClient.decode(fixture("show"))
             show.settle(

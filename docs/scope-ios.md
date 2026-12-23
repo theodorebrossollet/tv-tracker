@@ -137,6 +137,8 @@ Choices made while drawing, to confirm on a phone:
   from a sheet that opens when its row is tapped.
 - **The movie page uses the backdrop header** the show page has, instead of the
   web's small poster.
+- **A movie's status opens the status sheet**, as a show's does. On the canvas a
+  tap on "On watchlist" removes the movie, which is easy to do by accident.
 - **Search's field sits at the bottom**, where iOS 26 puts it for a tab bar
   with a search role.
 - **A trailer plays in place**, in the same YouTube player as the web's, and shows

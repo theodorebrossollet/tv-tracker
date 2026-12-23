@@ -1,10 +1,5 @@
 import SwiftUI
 
-/// Where a tap on a show leads.
-struct ShowLink: Hashable {
-    let id: String
-}
-
 /// A show: its episodes season by season, where to watch it, and about it.
 struct ShowView: View {
     private enum Section: String, CaseIterable, Identifiable {
@@ -32,10 +27,10 @@ struct ShowView: View {
     @State private var sheet: Sheet?
     @State private var confirmsUnmarking = false
 
-    init(link: ShowLink, screens: Screens) {
+    init(id: String, screens: Screens) {
         self.screens = screens
-        id = link.id
-        store = screens.show(link.id)
+        self.id = id
+        store = screens.show(id)
     }
 
     var body: some View {
@@ -92,14 +87,22 @@ struct ShowView: View {
         List {
             Group {
                 ShowHeader(show: show, topInset: topInset)
-                StatusPill(show: show, change: screens.changing[id]) { sheet = .status }
+                HStack {
+                    StatusPill(label: StatusText(show: show, change: screens.changing[id]).label) {
+                        sheet = .status
+                    }
+                    Spacer(minLength: 0)
+                }
+                .padding(.horizontal, 16)
+                .padding(.top, 8)
                 sections
 
                 switch section {
                 case .episodes:
                     episodes(show)
                 case .watch:
-                    WatchPart(store: screens.watchOptions(id))
+                    let store = screens.watchOptions(id)
+                    Part(store: store) { WatchPart(options: $0, store: store) }
                 case .about:
                     AboutPart(show: show, store: screens.about(id), site: screens.site)
                 }
@@ -287,16 +290,9 @@ private struct ShowHeader: View {
     let topInset: CGFloat
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Spacer(minLength: 0)
-            Text(show.name)
-                .font(.hero)
-                .accessibilityAddTraits(.isHeader)
-            if let metaLine = show.metaLine {
-                Text(metaLine)
-                    .font(.footnote)
-                    .foregroundStyle(Theme.foreground.opacity(0.85))
-            }
+        TitleHeader(
+            name: show.name, metaLine: show.metaLine, artwork: show.backdropUrl, topInset: topInset
+        ) {
             if let average = show.ratingAverage {
                 RatingText(average: average, coverage: show.ratingCoverage)
             }
@@ -307,23 +303,6 @@ private struct ShowHeader: View {
                     .monospacedDigit()
                     .foregroundStyle(Theme.foreground.opacity(0.75))
             }
-        }
-        .padding(.horizontal, 16)
-        .padding(.top, topInset + 12)
-        .frame(maxWidth: .infinity, minHeight: 280 + topInset, alignment: .leading)
-        .background {
-            Artwork(url: show.backdropUrl)
-                .overlay {
-                    LinearGradient(
-                        stops: [
-                            .init(color: Theme.background.opacity(0.35), location: 0),
-                            .init(color: Theme.background.opacity(0.35), location: 0.45),
-                            .init(color: Theme.background, location: 1),
-                        ],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    )
-                }
         }
     }
 
