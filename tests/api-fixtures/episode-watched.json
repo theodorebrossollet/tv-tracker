@@ -1,0 +1,21 @@
+{
+  "episodeId": "100-s2e1",
+  "watched": true,
+  "showId": "100",
+  "show": {
+    "id": "100",
+    "name": "Harbour Lights",
+    "status": "watching",
+    "airedCount": 4,
+    "watchedCount": 3,
+    "nextEpisode": {
+      "id": "100-s2e2",
+      "seasonNumber": 2,
+      "episodeNumber": 2,
+      "name": "Part 2",
+      "runtime": 48
+    },
+    "heroUrl": "https://image.tmdb.org/t/p/w1280/backdrop-100.jpg",
+    "thumbnailUrl": "https://image.tmdb.org/t/p/w300/still-100-2.jpg"
+  }
+}

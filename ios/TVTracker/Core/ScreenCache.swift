@@ -24,6 +24,14 @@ struct ScreenCache: Sendable {
         try? data.write(to: file(for: path), options: .atomic)
     }
 
+    /// Keeps the copy for when there is no connection, but as an old one: it is
+    /// fetched again as soon as it is shown.
+    func expire(_ path: String) {
+        try? FileManager.default.setAttributes(
+            [.modificationDate: Date(timeIntervalSince1970: 0)],
+            ofItemAtPath: file(for: path).path)
+    }
+
     func clear() {
         try? FileManager.default.removeItem(at: folder)
     }

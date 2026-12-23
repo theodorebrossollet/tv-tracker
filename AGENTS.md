@@ -176,6 +176,8 @@ queries as the web. Rules:
 - A response type lives in `lib/api/types.ts` with a real example in
   `tests/api-fixtures/`, which the Swift tests will decode too. Pick fields by
   hand in `lib/api/shape.ts`, never spread a row. Within `v1`, add fields; never rename or remove one.
+- A write calls the service, then `revalidateShowViews()`, then reads back what it
+  changed and returns that. Use `PUT` or `DELETE` where sending it twice is harmless.
 - `Session.client` (`"web"` or `"ios"`) is a label. Nothing may depend on it.
 
 The iPhone app, in short: `ios/`, a client of that API and nothing else. Rules:
@@ -187,6 +189,8 @@ The iPhone app, in short: `ios/`, a client of that API and nothing else. Rules:
   `Core/Contract.swift` with a test that decodes its fixture. A value with a
   fixed set (a status) decodes to `other` when it is new, because installed
   builds outlive the server they were made for.
+- A change goes through `Core/Screens.swift`, which settles every screen that
+  shows it. Views never keep their own copy of whether something is watched.
 - Only the API's own `signed_out` ends the session. A bare `401` could be
   anything in between.
 - Air dates go through `CalendarDay`, never a plain date format, which would use

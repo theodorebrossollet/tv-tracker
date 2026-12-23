@@ -345,27 +345,26 @@ better mistake.
   `useOptimistic` rule. Views render the store's copy of server state. An
   optimistic change is applied, then replaced by what the write returns, and
   rolled back with a visible error if it fails. Never a separate local flag
-  that a refresh can't correct.
+  that a refresh can't correct. `Core/Screens.swift` does this for every
+  screen: `marking` holds a change only while its request runs, and an answer
+  asked for before the change is dropped and asked for again.
 - **Caching**: the last good response per screen is kept on disk and shown on
   launch while a fresh one loads. Reads only, never queued writes.
 - **Design**: Marquee tokens in `Views/Theme.swift`, by hand from
   `src/app/globals.css` (a dozen colours; a web test checks the two agree), Inter Tight bundled (OFL) for titles,
   SF Pro for body text, SF Symbols for icons. The tab bar is the system one, with
   Search in the search role. iOS 27 moved that tab in with the others, so
-  `.tabViewSearchActivation(.searchTabSelection)` asks for its own circle back
-  (to confirm on the phone). Each tab has its own `NavigationStack`, so a pushed
+  `.tabViewSearchActivation(.searchTabSelection)` asks for its own circle back. Each tab has its own `NavigationStack`, so a pushed
   screen keeps the bar: never hide it with `.toolbar(.hidden, for: .tabBar)`. The app icon is rendered from
   `scripts/icons/icon-app.svg` (outlined paths, still no `<text>`).
 - **Accessibility**: Dynamic Type through `Font.custom(_:size:relativeTo:)`,
   VoiceOver labels on every icon button, touch areas of at least 44pt even where
   the drawing is smaller, and the check button stays the accessible alternative
   to swipe-to-mark, as on the web.
-- **Swipe to mark** is a leading swipe action. On the show page it shares a
-  direction with iOS 26's back gesture, which can start anywhere on the screen,
-  and nothing found so far says which wins. `ShowView` is there to try it: its
-  ticks are drawn, not saved, until phase 4 brings the writes. If
-  they fight, the show page keeps only the check button and the swipe stays on
-  Watching, which has nothing to go back to.
+- **Swipe to mark** is a leading swipe action, on Watching and on the show page.
+  There it shares a direction with iOS 26's back gesture; the owner tried both on
+  the phone in December 2026 and they don't get in each other's way. As on the web, a swipe on
+  Watching offers an Undo for a few seconds and a tap on the button doesn't.
 
 ## 5. Apple-side setup (the owner)
 
@@ -426,17 +425,17 @@ here should live only in a conversation.
 
 - **Phase 1 is done**: every write is in `lib/services`. **Phase 2 is done**:
   sign-in and every read in section 2's table exist, on what every handler
-  shares (`lib/api`). **Phase 3 has begun**: `ios/` has the project, sign-in, the
-  tab bar and Watching, read-only, confirmed on the owner's iPhone, and a first
-  show page (`ShowView`) to try swipe to mark against the back gesture. What is
-  left is the owner's answer on that. No write endpoint until phase 4.
+  shares (`lib/api`). **Phase 3 is done**: the project, sign-in, the tab
+  bar, Watching and a first show page run on the owner's iPhone. **Phase 4 has
+  begun**, one pull request each: marking episodes (done: `lib/api/episodes.ts`,
+  `Core/Screens.swift`); the rest of the show page; the movie page; Library;
+  Search; Lists; Discover; profile and settings.
 - **Read first**: `AGENTS.md`, `docs/scope-ios.md`, this doc, then the design canvas.
   The canvas is private: ask the owner for the link or for exported screens.
   Artwork, titles and numbers on it are placeholders.
 - **Settled, not to be reopened**: the scope doc's "Decisions made" and "Decisions
   from the review".
-- **To confirm on a phone**: the scope doc's "Choices made while drawing", and
-  whether the leading swipe and the back gesture can share the show page (section 4).
+- **To confirm on a phone**: the scope doc's "Choices made while drawing".
 - **To check before building on it**: Vercel Schedules on the free plan (section 3).
 - **Only the owner can do these**: apply migrations on Turso before the merge that
   needs them, build and install from Xcode, and everything in section 5.

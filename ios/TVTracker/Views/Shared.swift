@@ -115,6 +115,47 @@ struct LoadFailure: View {
     }
 }
 
+/// The round tick. Give it a label that says what it ticks.
+struct CheckButton: View {
+    let checked: Bool
+    let action: @MainActor () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: checked ? "checkmark.circle.fill" : "circle")
+                .font(.title2)
+                .foregroundStyle(checked ? Theme.accent : Theme.muted)
+                .frame(width: 44, height: 44)
+                .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+/// Says a change was made, for a few seconds, with a way back.
+struct UndoNotice: View {
+    let text: String
+    let undo: @MainActor () -> Void
+
+    var body: some View {
+        HStack(spacing: 4) {
+            Label(text, systemImage: "checkmark")
+                .font(.footnote.weight(.medium))
+            Button(action: undo) {
+                Text("Undo")
+                    .font(.footnote.weight(.bold))
+                    .foregroundStyle(Theme.highlight)
+                    .frame(minWidth: 60, minHeight: 44)
+                    .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(.leading, 16)
+        .background(Theme.surfaceRaised, in: .capsule)
+        .padding(.bottom, 8)
+    }
+}
+
 /// Over a screen that is showing what it had.
 struct StaleNotice: View {
     let failure: APIError

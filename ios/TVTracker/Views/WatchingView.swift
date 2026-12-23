@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// What to watch next. Read-only for now: marking arrives with phase 4.
+/// What to watch next.
 struct WatchingView<Profile: View>: View {
-    let store: ScreenStore<WatchingResponse>
+    let screens: Screens
     let open: @MainActor (ShowLink) -> Void
     @ViewBuilder let profile: Profile
 
@@ -10,6 +10,8 @@ struct WatchingView<Profile: View>: View {
     private static var pageSize: Int { 15 }
     @State private var episodeLimit = Self.pageSize
     @State private var movieLimit = Self.pageSize
+
+    private var store: ScreenStore<WatchingResponse> { screens.watching }
 
     var body: some View {
         GeometryReader { proxy in
@@ -30,11 +32,13 @@ struct WatchingView<Profile: View>: View {
         List {
             Group {
                 if let hero = screen.hero {
-                    WatchingHero(show: hero, topInset: topInset) {
-                        open(ShowLink(id: hero.id))
-                    } header: {
-                        header
-                    }
+                    WatchingHero(
+                        show: hero,
+                        topInset: topInset,
+                        marking: isMarking(hero),
+                        open: { open(ShowLink(id: hero.id)) },
+                        mark: { mark(hero) }
+                    ) { header }
                 } else {
                     header
                         .padding(.horizontal, 16)
@@ -49,7 +53,20 @@ struct WatchingView<Profile: View>: View {
                 } else if !screen.continueWatching.isEmpty {
                     SectionTitle("Continue watching")
                     ForEach(screen.continueWatching) { show in
-                        RowButton { open(ShowLink(id: show.id)) } label: { ContinueRow(show: show) }
+                        ContinueRow(
+                            show: show,
+                            marking: isMarking(show),
+                            open: { open(ShowLink(id: show.id)) },
+                            mark: { mark(show) }
+                        )
+                        .swipeActions(edge: .leading, allowsFullSwipe: true) {
+                            if show.nextEpisode != nil {
+                                Button("Watched", systemImage: "checkmark") {
+                                    mark(show, canUndo: true)
+                                }
+                                .tint(Theme.surfaceRaised)
+                            }
+                        }
                     }
                 }
 
@@ -66,8 +83,29 @@ struct WatchingView<Profile: View>: View {
         .ignoresSafeArea(.container, edges: .top)
         .refreshable { [store] in await store.load() }
         .safeAreaInset(edge: .bottom) {
-            if let failure = store.failure { StaleNotice(failure: failure) }
+            if let episodeId = screens.undoable {
+                UndoNotice(text: "Marked watched") {
+                    Task { await screens.mark(episodeId, watched: false) }
+                }
+                .task(id: episodeId) {
+                    try? await Task.sleep(for: .seconds(6))
+                    if !Task.isCancelled { screens.forgetUndo(episodeId) }
+                }
+            } else if let failure = store.failure {
+                StaleNotice(failure: failure)
+            }
         }
+    }
+
+    private func isMarking(_ show: WatchingShow) -> Bool {
+        show.nextEpisode.map { screens.marking[$0.id] != nil } ?? false
+    }
+
+    /// A swipe can be a scroll that drifted, and by the time that is noticed the
+    /// row has moved on to the next episode: it gets an Undo. A tap doesn't.
+    private func mark(_ show: WatchingShow, canUndo: Bool = false) {
+        guard let next = show.nextEpisode else { return }
+        Task { await screens.mark(next.id, watched: true, canUndo: canUndo) }
     }
 
     private var header: some View {
@@ -154,8 +192,29 @@ private struct RowButton<Label: View>: View {
 
 private struct ContinueRow: View {
     let show: WatchingShow
+    let marking: Bool
+    let open: @MainActor () -> Void
+    let mark: @MainActor () -> Void
 
     var body: some View {
+        HStack(spacing: 4) {
+            RowButton(action: open) { summary }
+                .accessibilityValue("\(show.watchedCount) of \(show.airedCount) watched")
+            if let next = show.nextEpisode {
+                CheckButton(checked: marking, action: mark)
+                    .disabled(marking)
+                    .accessibilityLabel(
+                        "Mark \(show.name) \(Format.episode(next.seasonNumber, next.episodeNumber)) watched"
+                    )
+            }
+        }
+        .padding(10)
+        .background(Theme.surface, in: .rect(cornerRadius: 16))
+        .padding(.horizontal, 16)
+        .padding(.vertical, 5)
+    }
+
+    private var summary: some View {
         HStack(spacing: 12) {
             Artwork(url: show.thumbnailUrl)
                 .frame(width: 112, height: 63)
@@ -177,12 +236,6 @@ private struct ContinueRow: View {
 
             Spacer(minLength: 0)
         }
-        .padding(10)
-        .background(Theme.surface, in: .rect(cornerRadius: 16))
-        .padding(.horizontal, 16)
-        .padding(.vertical, 5)
-        .accessibilityElement(children: .combine)
-        .accessibilityValue("\(show.watchedCount) of \(show.airedCount) watched")
     }
 
     private var detail: String {

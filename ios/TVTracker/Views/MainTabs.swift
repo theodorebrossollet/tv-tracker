@@ -2,26 +2,24 @@ import SwiftUI
 
 struct MainTabs: View {
     let session: Session
-    @State private var watching: ScreenStore<WatchingResponse>
-    @State private var me: ScreenStore<MeResponse>
+    @State private var screens: Screens
     @State private var watchingPath: [ShowLink] = []
     @Environment(\.scenePhase) private var scenePhase
 
     init(session: Session) {
         self.session = session
-        _watching = State(initialValue: ScreenStore("watching", session: session))
-        _me = State(initialValue: ScreenStore("me", session: session))
+        _screens = State(initialValue: Screens(session: session))
     }
 
     var body: some View {
         TabView {
             Tab("Watching", systemImage: "play.tv") {
                 NavigationStack(path: $watchingPath) {
-                    WatchingView(store: watching, open: { watchingPath.append($0) }) {
-                        ProfileMenu(nickname: me.screen?.nickname, signOut: session.signOut)
+                    WatchingView(screens: screens, open: { watchingPath.append($0) }) {
+                        ProfileMenu(nickname: screens.me.screen?.nickname, signOut: session.signOut)
                     }
                     .navigationDestination(for: ShowLink.self) { link in
-                        ShowView(link: link, session: session)
+                        ShowView(link: link, screens: screens)
                     }
                 }
             }
@@ -35,10 +33,21 @@ struct MainTabs: View {
         // iOS 27 puts Search in the bar with the others unless choosing it also
         // starts a search; this keeps it in its own circle, as on iOS 26.
         .tabViewSearchActivation(.searchTabSelection)
+        .alert(
+            "Couldn't save",
+            isPresented: Binding(
+                get: { screens.refusal != nil },
+                set: { if !$0 { screens.refusal = nil } }
+            )
+        ) {
+            Button("OK") {}
+        } message: {
+            Text(screens.refusal ?? "")
+        }
         .onChange(of: scenePhase, initial: true) {
             guard scenePhase == .active else { return }
-            Task { await watching.loadIfOld() }
-            Task { await me.loadIfOld() }
+            Task { await screens.watching.loadIfOld() }
+            Task { await screens.me.loadIfOld() }
         }
     }
 }

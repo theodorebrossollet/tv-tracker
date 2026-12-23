@@ -56,6 +56,14 @@ struct ContractTests {
         #expect(show.progress == 0)
     }
 
+    @Test func episodeWatched() throws {
+        let answer: EpisodeWatchedResponse = try APIClient.decode(fixture("episode-watched"))
+        #expect(answer.episodeId == "100-s2e1")
+        #expect(answer.watched)
+        #expect(answer.showId == "100")
+        #expect(answer.show?.nextEpisode?.id == "100-s2e2")
+    }
+
     @Test func meAndLoginAndError() throws {
         let me: MeResponse = try APIClient.decode(fixture("me"))
         #expect(me.nickname == "Robin")

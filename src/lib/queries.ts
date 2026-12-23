@@ -82,12 +82,27 @@ export async function getTrackedShows(
   userId: string,
   status?: TrackStatus,
 ): Promise<TrackedShowSummary[]> {
+  return summarise(userId, { status });
+}
+
+/** The same for one show; null when the account doesn't track it. */
+export async function getTrackedShow(
+  userId: string,
+  showId: string,
+): Promise<TrackedShowSummary | null> {
+  return (await summarise(userId, { showId })).at(0) ?? null;
+}
+
+async function summarise(
+  userId: string,
+  only: { status?: TrackStatus; showId?: string },
+): Promise<TrackedShowSummary[]> {
   const now = new Date();
 
   // Just the tracked rows and the show columns a card renders. No episodes:
   // everything derived from them is computed by the database below.
   const tracked = await prisma.trackedShow.findMany({
-    where: status ? { userId, status } : { userId },
+    where: { ...only, userId },
     orderBy: { addedAt: "desc" },
     select: {
       showId: true,
@@ -375,6 +390,24 @@ function sortByActionability<
 
     return activity(b) - activity(a);
   });
+}
+
+/** Which show an episode is of, and whether this account has watched it. */
+export async function getEpisodeMark(
+  userId: string,
+  episodeId: string,
+): Promise<{ showId: string; watched: boolean } | null> {
+  const episode = await prisma.episode.findUnique({
+    where: { id: episodeId },
+    select: {
+      showId: true,
+      watched: { where: { userId }, select: { id: true } },
+    },
+  });
+
+  return (
+    episode && { showId: episode.showId, watched: episode.watched.length > 0 }
+  );
 }
 
 export interface ShowBuckets {

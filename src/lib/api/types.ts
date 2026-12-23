@@ -127,6 +127,18 @@ export interface WatchingResponse {
   upcomingMovies: UpcomingMovie[];
 }
 
+/** `PUT` and `DELETE /api/v1/episodes/:id/watched`: how things stand after it. */
+export interface EpisodeWatchedResponse {
+  episodeId: string;
+  watched: boolean;
+  showId: string;
+  /**
+   * The episode's show as Watching has it, with the next episode in place.
+   * Null when the show isn't tracked, which only unmarking can leave it.
+   */
+  show: WatchingShow | null;
+}
+
 export interface LibraryShow {
   id: string;
   name: string;
