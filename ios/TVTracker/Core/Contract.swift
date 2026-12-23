@@ -140,6 +140,8 @@ struct ShowEpisode: Decodable, Sendable, Identifiable {
     let seasonNumber: Int
     let episodeNumber: Int
     let name: String?
+    let overview: String?
+    let stillUrl: URL?
     /// Minutes.
     let runtime: Int?
     /// Air date; null when none is announced.
@@ -147,23 +149,144 @@ struct ShowEpisode: Decodable, Sendable, Identifiable {
     /// Out already. One that isn't can't be marked watched.
     let aired: Bool
     var watched: Bool
+    /// 1 to 10.
+    var rating: Int?
 }
 
-/// The parts of the show page the app uses so far. The API sends more.
+struct SeasonSummary: Decodable, Sendable, Identifiable {
+    let seasonNumber: Int
+    let airedCount: Int
+    var watchedCount: Int
+
+    var id: Int { seasonNumber }
+    /// Every episode out is watched. False when none is out.
+    var allWatched: Bool { airedCount > 0 && watchedCount >= airedCount }
+}
+
+/// A time through the show that was archived by "Start over".
+struct PastRun: Decodable, Sendable, Identifiable {
+    let runNumber: Int
+    /// Moments; null when the run had no episodes.
+    let firstWatchedAt: Date?
+    let lastWatchedAt: Date?
+    let episodeCount: Int
+    let ratingAverage: Double?
+
+    var id: Int { runNumber }
+}
+
+/// The show page, and the answer to every change made from it. The API also
+/// sends the account's lists, which the app doesn't use yet.
 struct ShowResponse: Decodable, Sendable, WatchProgress {
     struct Season: Decodable, Sendable {
         let seasonNumber: Int
+        let ratingAverage: Double?
+        let ratingCoverage: String?
         var episodes: [ShowEpisode]
     }
+
+    /// What to say when no episode is left to watch.
+    struct CaughtUp: Decodable, Sendable {
+        let label: String
+        let title: String
+        let detail: String
+        /// "In 3 days", as of the day it was said.
+        let countdown: String?
+    }
+
+    /// What "Reset history" would delete. Resetting is done on the web.
+    struct ResetHistory: Decodable, Sendable {}
 
     let id: String
     let name: String
     let backdropUrl: URL?
     let metaLine: String?
+    let overview: String?
+    let network: String?
+    let genres: String?
+    /// A moment: when the episodes were last checked against TMDB.
+    let refreshedAt: Date
+    /// Null when the show isn't tracked.
+    let status: TrackStatus?
+    /// What `status` can be changed to by hand.
+    let statusTargets: [TrackStatus]
     var airedCount: Int
     var watchedCount: Int
-    /// The season being watched. Null for a show with no episodes.
+    /// Every episode out is watched, whatever `status` says.
+    let fullyWatched: Bool
+    let ratingAverage: Double?
+    let ratingCoverage: String?
+    /// Which time through this is; null when the past runs couldn't be read.
+    let runNumber: Int?
+    /// Newest first.
+    let pastRuns: [PastRun]?
+    let canStartOver: Bool
+    let resetHistory: ResetHistory?
+    let nextEpisode: ShowEpisode?
+    let caughtUp: CaughtUp?
+    var seasons: [SeasonSummary]
+    /// The season asked for, or the one being watched. Null for a show with no
+    /// episodes.
     var season: Season?
+}
+
+struct Country: Decodable, Sendable, Identifiable {
+    let code: String
+    let name: String
+
+    var id: String { code }
+}
+
+struct StreamingService: Decodable, Sendable, Identifiable {
+    let id: Int
+    let name: String
+    let logoUrl: URL?
+}
+
+/// Where to watch a title, for one country. Credit JustWatch wherever this is
+/// shown: TMDB requires it.
+struct WatchOptionsResponse: Decodable, Sendable {
+    struct Offers: Decodable, Sendable {
+        let code: String
+        let name: String
+        /// TMDB's page for the title in this country.
+        let link: URL?
+        let stream: [StreamingService]
+        let free: [StreamingService]
+        let rent: [StreamingService]
+        let buy: [StreamingService]
+    }
+
+    struct Elsewhere: Decodable, Sendable, Identifiable {
+        let code: String
+        let name: String
+        let services: [StreamingService]
+
+        var id: String { code }
+    }
+
+    /// Null when it isn't available anywhere.
+    let selected: Offers?
+    let countries: [Country]
+    /// The account's country, when the title isn't available there.
+    let homeUnavailable: Country?
+    let elsewhere: [Elsewhere]
+}
+
+struct Trailer: Decodable, Sendable, Identifiable {
+    /// Null for a show's own.
+    let seasonNumber: Int?
+    let name: String
+    let youtubeKey: String
+
+    var id: String { youtubeKey }
+    var label: String { seasonNumber.map { "Season \($0)" } ?? "Show" }
+    var url: URL? { URL(string: "https://www.youtube.com/watch?v=\(youtubeKey)") }
+}
+
+struct ShowAboutResponse: Decodable, Sendable {
+    /// The show's own first, then by season. Often empty.
+    let trailers: [Trailer]
 }
 
 /// How things stand after marking or unmarking an episode.

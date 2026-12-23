@@ -39,12 +39,15 @@ struct APIClient: Sendable {
         _ = try await send("POST", "auth/logout", token: token)
     }
 
-    func get(_ path: String, token: String) async throws -> Data {
-        try await send("GET", path, token: token)
+    func get(_ path: String, query: URLQueryItem? = nil, token: String) async throws -> Data {
+        try await send("GET", path, query: query, token: token)
     }
 
-    func write(_ method: String, _ path: String, token: String) async throws -> Data {
-        try await send(method, path, token: token)
+    func write(
+        _ method: String, _ path: String, query: URLQueryItem? = nil, body: Data? = nil,
+        token: String
+    ) async throws -> Data {
+        try await send(method, path, query: query, token: token, body: body)
     }
 
     static func decode<Response: Decodable>(_ data: Data) throws -> Response {
@@ -56,9 +59,12 @@ struct APIClient: Sendable {
     }
 
     private func send(
-        _ method: String, _ path: String, token: String? = nil, body: Data? = nil
+        _ method: String, _ path: String, query: URLQueryItem? = nil, token: String? = nil,
+        body: Data? = nil
     ) async throws -> Data {
-        var request = URLRequest(url: baseURL.appending(path: "api/v1/\(path)"))
+        var url = baseURL.appending(path: "api/v1/\(path)")
+        if let query { url.append(queryItems: [query]) }
+        var request = URLRequest(url: url)
         request.httpMethod = method
         request.httpBody = body
         if body != nil {

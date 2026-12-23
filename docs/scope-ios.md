@@ -139,6 +139,10 @@ Choices made while drawing, to confirm on a phone:
   web's small poster.
 - **Search's field sits at the bottom**, where iOS 26 puts it for a tab bar
   with a search role.
+- **A trailer opens on YouTube**, not inside the app, and shows the title's own
+  artwork, so YouTube hears nothing before the tap.
+- **"Unmark all" on a season asks first**, unlike the web: it deletes that
+  season's ratings and dates, and a thumb slips more easily than a mouse.
 - **Smaller-looking controls keep a 44pt touch area** around them (chips,
   episode checks, the avatar).
 

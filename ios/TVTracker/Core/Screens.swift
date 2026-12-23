@@ -1,6 +1,42 @@
 import Foundation
 import Observation
 
+/// Something changed from a show's page. The server answers each with the whole
+/// page as it now is.
+enum ShowChange: Equatable, Sendable {
+    case status(TrackStatus)
+    case untrack
+    case startOver
+    /// Every episode of the season that is out.
+    case season(Int, watched: Bool)
+    /// Nil clears it.
+    case rating(episodeId: String, Int?)
+
+    func request(showId: String) -> (method: String, path: String, body: Data?) {
+        let show = "shows/\(showId)"
+        return switch self {
+        case .status(let status):
+            ("PUT", "\(show)/status", try? JSONEncoder().encode(["status": status.rawValue]))
+        case .untrack:
+            ("DELETE", "\(show)/status", nil)
+        case .startOver:
+            ("POST", "\(show)/start-over", nil)
+        case .season(let number, let watched):
+            (watched ? "PUT" : "DELETE", "\(show)/seasons/\(number)/watched", nil)
+        case .rating(let episodeId, let rating?):
+            ("PUT", "episodes/\(episodeId)/rating", try? JSONEncoder().encode(["rating": rating]))
+        case .rating(let episodeId, nil):
+            ("DELETE", "episodes/\(episodeId)/rating", nil)
+        }
+    }
+}
+
+/// Why something asked for didn't happen.
+struct Refusal: Equatable {
+    var title = "Couldn't save"
+    let message: String
+}
+
 /// Every screen's data for one signed-in account, and the changes made to it.
 /// One write can show on several screens, so writes go through here and settle
 /// all of them.
@@ -11,13 +47,19 @@ final class Screens {
     let me: ScreenStore<MeResponse>
     /// Shows opened since launch, so going back to one finds it as it was left.
     @ObservationIgnored private var shows: [String: ScreenStore<ShowResponse>] = [:]
+    @ObservationIgnored private var watchOptions: [String: ScreenStore<WatchOptionsResponse>] = [:]
+    @ObservationIgnored private var abouts: [String: ScreenStore<ShowAboutResponse>] = [:]
 
     /// Episodes whose change is on its way, and what each will be. Views draw it
     /// over the store's copy, and it is gone once the server has answered, so a
     /// failed change undoes itself.
     private(set) var marking: [String: Bool] = [:]
+    /// The same for the other changes, by show.
+    private(set) var changing: [String: ShowChange] = [:]
     /// Why the last change wasn't saved, until it has been read.
-    var refusal: String?
+    var refusal: Refusal?
+    /// A sheet covers the alert that says `refusal`, so it says it itself.
+    var sheetIsOpen = false
     /// The episode a swipe just marked, while an Undo is on offer.
     private(set) var undoable: String?
 
@@ -36,8 +78,33 @@ final class Screens {
         return store
     }
 
-    func isWatched(_ episode: ShowEpisode) -> Bool {
-        marking[episode.id] ?? episode.watched
+    /// Where to watch a show. Ask once the show itself is here.
+    func watchOptions(_ id: String) -> ScreenStore<WatchOptionsResponse> {
+        if let store = watchOptions[id] { return store }
+        let store = ScreenStore<WatchOptionsResponse>("\(Self.path(id))/watch", session: session)
+        watchOptions[id] = store
+        return store
+    }
+
+    /// A show's trailers. Ask once the show itself is here.
+    func about(_ id: String) -> ScreenStore<ShowAboutResponse> {
+        if let store = abouts[id] { return store }
+        let store = ScreenStore<ShowAboutResponse>("\(Self.path(id))/about", session: session)
+        abouts[id] = store
+        return store
+    }
+
+    func isWatched(_ episode: ShowEpisode, of showId: String) -> Bool {
+        if let marked = marking[episode.id] { return marked }
+        if case .season(episode.seasonNumber, let watched) = changing[showId], episode.aired {
+            return watched
+        }
+        return episode.watched
+    }
+
+    func rating(_ episode: ShowEpisode, of showId: String) -> Int? {
+        if case .rating(episode.id, let rating) = changing[showId] { return rating }
+        return isWatched(episode, of: showId) ? episode.rating : nil
     }
 
     func forgetUndo(_ episodeId: String) {
@@ -50,6 +117,7 @@ final class Screens {
         guard marking[episodeId] == nil else { return }
         marking[episodeId] = watched
         undoable = nil
+        refusal = nil
         var show = shows.values.first { store in
             store.screen?.season?.episodes.contains { $0.id == episodeId } ?? false
         }
@@ -65,7 +133,7 @@ final class Screens {
             marking[episodeId] = nil
             // Anything else is a sign-out, which has its own screen.
             guard let error = error as? APIError else { return }
-            refusal = error.message
+            refusal = Refusal(message: error.message)
         }
 
         // After a success, for what the answer doesn't carry, such as the order.
@@ -74,6 +142,73 @@ final class Screens {
         async let watching: Void = watching.load()
         async let page: Void? = show?.load()
         _ = await (watching, page)
+    }
+
+    /// Changes a show from its page, and says whether it was saved. A second
+    /// change to a show with one still on its way is ignored.
+    func change(_ showId: String, _ change: ShowChange) async -> Bool {
+        guard changing[showId] == nil else { return false }
+        changing[showId] = change
+        refusal = nil
+
+        let page = show(showId)
+        // Starting over goes back to the first season; the rest stay put.
+        page.stay(on: change == .startOver ? nil : page.screen?.season.map { .season($0.seasonNumber) })
+        let request = change.request(showId: showId)
+        do {
+            try await send(request.method, request.path, body: request.body, to: page)
+            changing[showId] = nil
+            return true
+        } catch {
+            changing[showId] = nil
+            guard let error = error as? APIError else { return false }
+            refusal = Refusal(message: error.message)
+            // It may have been saved and only the answer lost.
+            page.update { _ in }
+            Task { await page.load() }
+            reloadWatching()
+            return false
+        }
+    }
+
+    /// Has the server check TMDB for new episodes. It has a task of its own for
+    /// the reason `ScreenStore.load` does.
+    func refresh(_ showId: String) async {
+        let page = show(showId)
+        await Task {
+            do {
+                try await send("POST", "\(Self.path(showId))/refresh", to: page)
+            } catch let error as APIError {
+                // The page itself may still be had, and says so when it isn't.
+                await page.load()
+                if page.failure == nil {
+                    refusal = Refusal(title: "Couldn't refresh", message: error.message)
+                }
+            } catch {}
+        }.value
+    }
+
+    /// Sends a change whose answer is the whole page.
+    private func send(
+        _ method: String, _ path: String, body: Data? = nil, to page: ScreenStore<ShowResponse>
+    ) async throws {
+        let asked = page.updates
+        let answer: ShowResponse = try await session.write(
+            method, path, query: page.query, body: body)
+        // With another change since, this answer may predate it.
+        if page.updates == asked {
+            page.replace(with: answer)
+        } else {
+            page.update { _ in }
+            await page.load()
+        }
+        reloadWatching()
+    }
+
+    /// For a change whose answer doesn't say what it did to that screen.
+    private func reloadWatching() {
+        watching.update { _ in }
+        Task { await watching.load() }
     }
 
     private func settle(_ answer: EpisodeWatchedResponse) {
@@ -86,6 +221,16 @@ final class Screens {
     }
 
     private static func path(_ id: String) -> String { "shows/\(id)" }
+}
+
+extension URLQueryItem {
+    static func season(_ number: Int) -> URLQueryItem {
+        URLQueryItem(name: "season", value: String(number))
+    }
+
+    static func country(_ code: String) -> URLQueryItem {
+        URLQueryItem(name: "country", value: code)
+    }
 }
 
 extension WatchingResponse {
@@ -109,6 +254,11 @@ extension ShowResponse {
     mutating func settle(_ answer: EpisodeWatchedResponse) {
         if let index = season?.episodes.firstIndex(where: { $0.id == answer.episodeId }) {
             season?.episodes[index].watched = answer.watched
+            // A rating goes with the mark.
+            if !answer.watched { season?.episodes[index].rating = nil }
+        }
+        if let season, let index = seasons.firstIndex(where: { $0.id == season.seasonNumber }) {
+            seasons[index].watchedCount = season.episodes.count { $0.aired && $0.watched }
         }
         if let show = answer.show {
             airedCount = show.airedCount

@@ -195,6 +195,8 @@ export interface ShowEpisode {
   episodeNumber: number;
   name: string | null;
   overview: string | null;
+  /** A frame from the episode. */
+  stillUrl: string | null;
   /** Minutes. */
   runtime: number | null;
   /** Air date; null when none is announced. */
@@ -233,7 +235,18 @@ export interface ListMembership {
   itemId: string | null;
 }
 
-/** `GET /api/v1/shows/:id`, or `?season=2` for another season's episodes. */
+/**
+ * `GET /api/v1/shows/:id`, or `?season=2` for another season's episodes.
+ *
+ * Also the answer to every write made from the show page, which take the same
+ * `?season=`:
+ * - `PUT`/`DELETE /api/v1/shows/:id/seasons/:n/watched`, only what has aired
+ * - `PUT /api/v1/shows/:id/status` with `{ status }`, one of `statusTargets`,
+ *   and `DELETE` to stop tracking it
+ * - `POST /api/v1/shows/:id/start-over`
+ * - `POST /api/v1/shows/:id/refresh`, from TMDB
+ * - `PUT /api/v1/episodes/:id/rating` with `{ rating }`, 1 to 10, and `DELETE`
+ */
 export interface ShowResponse {
   id: string;
   name: string;

@@ -54,4 +54,21 @@ struct FormattingTests {
         #expect(screen.upcoming.firstRows(2).map(\.day) == ["2026-12-23", "2026-12-24"])
         #expect(screen.upcoming.firstRows(15).rowCount == 3)
     }
+
+    @Test func averagesHaveOneDecimal() {
+        #expect(Format.average(8) == "8.0")
+        #expect(Format.average(8.25) == "8.3")
+        #expect(Format.average(7.04) == "7.0")
+    }
+
+    /// A moment is on the phone's own calendar day, unlike an air date.
+    @Test func momentsAreLocal() throws {
+        let late = try Date("2026-10-01T22:30:00.000Z", strategy: .iso8601WithMilliseconds)
+        let paris = try #require(TimeZone(identifier: "Europe/Paris"))
+        #expect(Format.day(late, timeZone: .gmt) == "1 Oct 2026")
+        #expect(Format.day(late, timeZone: paris) == "2 Oct 2026")
+        #expect(Format.days(late, late, timeZone: .gmt) == "1 Oct 2026")
+        #expect(Format.days(late, late + 86_400, timeZone: .gmt) == "1 Oct 2026 – 2 Oct 2026")
+        #expect(Format.days(nil, nil) == nil)
+    }
 }

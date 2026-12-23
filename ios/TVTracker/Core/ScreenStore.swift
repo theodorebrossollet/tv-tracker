@@ -11,11 +11,13 @@ final class ScreenStore<Screen: Decodable & Sendable> {
     /// Why the last attempt failed; nil once one succeeds.
     private(set) var failure: APIError?
 
+    /// Which season or country to ask for; nil for the server's own choice.
+    @ObservationIgnored private(set) var query: URLQueryItem?
     @ObservationIgnored private let path: String
     @ObservationIgnored private let session: Session
     @ObservationIgnored private var running: Task<Void, Never>?
-    /// Counts `update` calls, so an answer asked for before one can be told apart.
-    @ObservationIgnored private var updates = 0
+    /// Counts changes, so an answer asked for before one can be told apart.
+    @ObservationIgnored private(set) var updates = 0
 
     init(_ path: String, session: Session) {
         self.path = path
@@ -38,14 +40,46 @@ final class ScreenStore<Screen: Decodable & Sendable> {
         await task.value
     }
 
+    /// Fetches another season or country, dropping an answer on its way for the
+    /// last one.
+    func ask(for query: URLQueryItem?) async {
+        self.query = query
+        updates += 1
+        await load()
+    }
+
+    /// Stays on what is showing: the server's own choice moves to the next season
+    /// once this one is watched.
+    func stay(on query: URLQueryItem?) {
+        self.query = query
+    }
+
+    /// Back to the server's own choice, the next time it comes on screen.
+    func forgetQuery() {
+        guard query != nil else { return }
+        query = nil
+        updates += 1
+        loadedAt = nil
+    }
+
     /// Puts what a write returned into the screen. An answer already on its way
-    /// may predate the write, so it is dropped and asked for again.
+    /// may predate the write, so it is dropped and asked for again. The saved
+    /// copy predates it too.
     func update(_ change: (inout Screen) -> Void) {
         updates += 1
+        session.cache.expire(path)
         if var screen {
             change(&screen)
             self.screen = screen
         }
+    }
+
+    /// The same, for a write that returns the whole screen.
+    func replace(with screen: Screen) {
+        update { _ in }
+        self.screen = screen
+        loadedAt = .now
+        failure = nil
     }
 
     private func fetch() async {
@@ -55,7 +89,7 @@ final class ScreenStore<Screen: Decodable & Sendable> {
             var answer: Screen
             repeat {
                 asked = updates
-                answer = try await session.load(path)
+                answer = try await session.load(path, query: query)
             } while asked != updates
             screen = answer
             loadedAt = .now

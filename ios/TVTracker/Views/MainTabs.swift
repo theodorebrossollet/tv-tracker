@@ -15,7 +15,7 @@ struct MainTabs: View {
         TabView {
             Tab("Watching", systemImage: "play.tv") {
                 NavigationStack(path: $watchingPath) {
-                    WatchingView(screens: screens, open: { watchingPath.append($0) }) {
+                    WatchingView(screens: screens, open: open) {
                         ProfileMenu(nickname: screens.me.screen?.nickname, signOut: session.signOut)
                     }
                     .navigationDestination(for: ShowLink.self) { link in
@@ -34,21 +34,27 @@ struct MainTabs: View {
         // starts a search; this keeps it in its own circle, as on iOS 26.
         .tabViewSearchActivation(.searchTabSelection)
         .alert(
-            "Couldn't save",
+            screens.refusal?.title ?? "",
             isPresented: Binding(
-                get: { screens.refusal != nil },
+                get: { screens.refusal != nil && !screens.sheetIsOpen },
                 set: { if !$0 { screens.refusal = nil } }
             )
         ) {
             Button("OK") {}
         } message: {
-            Text(screens.refusal ?? "")
+            Text(screens.refusal?.message ?? "")
         }
         .onChange(of: scenePhase, initial: true) {
             guard scenePhase == .active else { return }
             Task { await screens.watching.loadIfOld() }
             Task { await screens.me.loadIfOld() }
         }
+    }
+
+    /// Every visit starts at the season being watched.
+    private func open(_ link: ShowLink) {
+        screens.show(link.id).forgetQuery()
+        watchingPath.append(link)
     }
 }
 
