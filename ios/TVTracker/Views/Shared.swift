@@ -170,3 +170,146 @@ struct StaleNotice: View {
             .padding(.bottom, 8)
     }
 }
+
+/// A whole row that opens something. Not a `NavigationLink`, which adds an arrow
+/// of its own inside a list.
+struct RowButton<Label: View>: View {
+    let action: @MainActor () -> Void
+    @ViewBuilder let label: Label
+
+    var body: some View {
+        Button(action: action) { label.contentShape(.rect) }
+            .buttonStyle(.plain)
+    }
+}
+
+struct MoreButton: View {
+    let left: Int
+    let step: Int
+    let action: @MainActor () -> Void
+
+    var body: some View {
+        if left > 0 {
+            Button(action: action) {
+                Text("Show \(min(left, step)) more")
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(Theme.muted)
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+        }
+    }
+}
+
+/// One of a row of choices.
+struct Chip: View {
+    let text: String
+    var symbol: String?
+    let selected: Bool
+    let action: @MainActor () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 6) {
+                Text(text).monospacedDigit()
+                if let symbol { Image(systemName: symbol).font(.caption2.weight(.bold)) }
+            }
+            .font(.footnote.weight(.semibold))
+            .foregroundStyle(selected ? Theme.onAccent : Theme.muted)
+            .padding(.horizontal, 14)
+            .frame(minHeight: 34)
+            .background(selected ? Theme.accent : Theme.surface, in: .capsule)
+            .frame(minHeight: 44)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+/// A part of a screen that comes separately: it can fail without the rest. The
+/// screen starts the load, because in a list every row here would start its own.
+struct Part<Screen: Decodable & Sendable, Content: View>: View {
+    let store: ScreenStore<Screen>
+    @ViewBuilder let content: (Screen) -> Content
+
+    var body: some View {
+        if let screen = store.screen {
+            content(screen)
+        } else if let failure = store.failure {
+            PartFailure(failure: failure) { await store.load() }
+        } else {
+            PartLoading()
+        }
+    }
+}
+
+struct PartLoading: View {
+    var body: some View {
+        ProgressView().frame(maxWidth: .infinity, minHeight: 120)
+    }
+}
+
+struct PartFailure: View {
+    let failure: APIError
+    let retry: @MainActor () async -> Void
+
+    var body: some View {
+        VStack(spacing: 4) {
+            Text(failure.title).font(.subheadline.weight(.medium))
+            Text(failure.message)
+                .font(.footnote)
+                .foregroundStyle(Theme.muted)
+                .multilineTextAlignment(.center)
+            Button {
+                Task { await retry() }
+            } label: {
+                Text("Try again")
+                    .font(.footnote.weight(.semibold))
+                    .frame(minWidth: 88, minHeight: 44)
+                    .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(16)
+    }
+}
+
+/// A sheet as tall as what is in it, which scrolls when that is too tall. It
+/// says why a change made from it wasn't saved, because it covers the alert.
+struct FittedSheet<Content: View>: View {
+    let screens: Screens
+    @ViewBuilder let content: Content
+    @State private var height: CGFloat = 400
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                content
+                if let refusal = screens.refusal {
+                    Text(refusal.message)
+                        .font(.footnote)
+                        .foregroundStyle(Theme.danger)
+                        .padding(.top, 12)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 16)
+            .padding(.top, 28)
+            .padding(.bottom, 16)
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .foregroundStyle(Theme.foreground)
+        .presentationDetents([.height(height)])
+        .presentationDragIndicator(.visible)
+        .presentationBackground(Theme.surfaceRaised)
+        .onAppear { screens.sheetIsOpen = true }
+        .onDisappear {
+            screens.refusal = nil
+            screens.sheetIsOpen = false
+        }
+    }
+}

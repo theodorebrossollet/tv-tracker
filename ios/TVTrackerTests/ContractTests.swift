@@ -46,13 +46,47 @@ struct ContractTests {
         #expect(season.episodes.map(\.aired) == [true, true, false])
         #expect(season.episodes[0].runtime == 48)
         #expect(season.episodes[2].airDate != nil)
+        #expect(season.episodes.map(\.rating) == [9, nil, nil])
+        #expect(season.episodes[0].stillUrl?.host() == "image.tmdb.org")
+        #expect(season.ratingAverage == 9)
+
+        #expect(show.status == .watching)
+        #expect(show.statusTargets == [.paused, .stopped])
+        #expect(show.seasons.map(\.allWatched) == [true, false, false])
+        #expect(show.nextEpisode?.id == "100-s2e2")
+        #expect(show.caughtUp == nil)
+        #expect(show.canStartOver && show.resetHistory != nil)
+        #expect(show.runNumber == 2)
+        #expect(show.pastRuns?.first?.episodeCount == 2)
+    }
+
+    @Test func whereToWatchAndTrailers() throws {
+        let options: WatchOptionsResponse = try APIClient.decode(fixture("show-watch"))
+        #expect(options.selected?.code == "FR")
+        #expect(options.selected?.stream.map(\.name) == ["Other"])
+        #expect(options.countries.count == 3)
+        #expect(options.homeUnavailable == nil)
+        #expect(options.elsewhere.first?.services.first?.name == "Streamly")
+
+        let about: ShowAboutResponse = try APIClient.decode(fixture("show-about"))
+        #expect(about.trailers.map(\.label) == ["Show", "Season 2"])
+        #expect(about.trailers[0].url?.absoluteString == "https://www.youtube.com/watch?v=abc")
     }
 
     /// A show with no episodes yet has no season and no dates.
     @Test func showWithNothingOut() throws {
         let show: ShowResponse = try APIClient.decode(
-            Data(#"{"id":"1","name":"New","airedCount":0,"watchedCount":0,"season":null}"#.utf8))
+            Data(
+                #"""
+                {"id":"1","name":"New","refreshedAt":"2026-12-22T12:00:00.000Z","status":null,
+                 "statusTargets":["watchlist"],"airedCount":0,"watchedCount":0,"fullyWatched":false,
+                 "pastRuns":null,"canStartOver":false,"resetHistory":null,"nextEpisode":null,
+                 "caughtUp":{"icon":"clock","label":"Not out yet","title":"T","detail":"D","countdown":null},
+                 "seasons":[],"season":null}
+                """#.utf8))
         #expect(show.season == nil)
+        #expect(show.status == nil)
+        #expect(show.caughtUp?.title == "T")
         #expect(show.progress == 0)
     }
 

@@ -1,0 +1,271 @@
+import SwiftUI
+
+/// Where a title can be watched, one country at a time.
+struct WatchPart: View {
+    let store: ScreenStore<WatchOptionsResponse>
+    /// As many countries as are shown, and added, at a time.
+    private static let pageSize = 10
+    @State private var elsewhereLimit = Self.pageSize
+    /// The country last asked for, which may not be here yet.
+    @State private var picked: String?
+
+    var body: some View {
+        Part(store: store) { options in
+            if let selected = options.selected {
+                HStack {
+                    Text("Where to watch")
+                        .font(.sectionTitle)
+                        .accessibilityAddTraits(.isHeader)
+                    Spacer(minLength: 0)
+                    Picker("Country", selection: country(selected)) {
+                        ForEach(options.countries) { Text($0.name).tag($0.code) }
+                    }
+                    .pickerStyle(.menu)
+                    .tint(Theme.muted)
+                }
+                .padding(.leading, 16)
+                .padding(.trailing, 4)
+
+                if picked == nil || picked == selected.code {
+                    offers(selected, options.homeUnavailable)
+                } else if let failure = store.failure {
+                    PartFailure(failure: failure) { await store.load() }
+                } else {
+                    PartLoading()
+                }
+            } else {
+                EmptyNote(
+                    title: "Not available",
+                    detail: "No streaming, rental or purchase option is listed for it."
+                )
+            }
+
+            if !options.elsewhere.isEmpty { elsewhere(options.elsewhere) }
+        }
+    }
+
+    private func country(_ selected: WatchOptionsResponse.Offers) -> Binding<String> {
+        Binding(
+            get: { picked ?? selected.code },
+            set: { code in
+                picked = code
+                Task {
+                    await store.ask(for: .country(code))
+                    if store.failure == nil { picked = nil }
+                }
+            }
+        )
+    }
+
+    @ViewBuilder
+    private func offers(
+        _ offers: WatchOptionsResponse.Offers, _ homeUnavailable: Country?
+    ) -> some View {
+        if let home = homeUnavailable {
+            Text("Not available in \(home.name), your country. Showing \(offers.name).")
+                .font(.footnote)
+                .foregroundStyle(Theme.muted)
+                .padding(.horizontal, 16)
+                .padding(.bottom, 8)
+        }
+
+        VStack(alignment: .leading, spacing: 14) {
+            ServiceGroup(label: "Stream", services: offers.stream)
+            ServiceGroup(label: "Free", services: offers.free)
+            ServiceGroup(label: "Rent", services: offers.rent)
+            ServiceGroup(label: "Buy", services: offers.buy)
+
+            Rectangle().fill(Theme.border).frame(height: 1)
+            HStack(spacing: 16) {
+                WebButton(text: "Data from JustWatch", url: URL(string: "https://www.justwatch.com/"))
+                WebButton(text: "Open on TMDB", url: offers.link)
+            }
+        }
+        .padding(.horizontal, 14)
+        .padding(.top, 14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Theme.surface, in: .rect(cornerRadius: 16))
+        .padding(.horizontal, 16)
+    }
+
+    @ViewBuilder
+    private func elsewhere(_ countries: [WatchOptionsResponse.Elsewhere]) -> some View {
+        SectionTitle("Also on your services")
+        Text(
+            """
+            Not on your services where you are, but on them in these countries. Watching from \
+            there usually means a VPN, which most services' terms forbid.
+            """
+        )
+        .font(.footnote)
+        .foregroundStyle(Theme.muted)
+        .padding(.horizontal, 16)
+        .padding(.bottom, 8)
+
+        ForEach(countries.prefix(elsewhereLimit)) { country in
+            FactRow(label: country.name, value: country.services.map(\.name).joined(separator: ", "))
+        }
+        MoreButton(left: countries.count - elsewhereLimit, step: Self.pageSize) {
+            elsewhereLimit += Self.pageSize
+        }
+    }
+}
+
+private struct ServiceGroup: View {
+    let label: String
+    let services: [StreamingService]
+
+    var body: some View {
+        if !services.isEmpty {
+            HStack(alignment: .top, spacing: 8) {
+                Text(label)
+                    .foregroundStyle(Theme.muted)
+                    .frame(width: 60, alignment: .leading)
+                    .frame(minHeight: 28)
+                VStack(alignment: .leading, spacing: 8) {
+                    ForEach(services) { service in
+                        HStack(spacing: 9) {
+                            Artwork(url: service.logoUrl)
+                                .frame(width: 28, height: 28)
+                                .clipShape(.rect(cornerRadius: 7))
+                            Text(service.name).fontWeight(.medium)
+                        }
+                    }
+                }
+            }
+            .font(.footnote)
+        }
+    }
+}
+
+/// Opens a web page. A button rather than a `Link`, which a list row can stretch
+/// over everything beside it.
+private struct WebButton: View {
+    let text: String
+    let url: URL?
+    @Environment(\.openURL) private var openURL
+
+    var body: some View {
+        if let url {
+            Button {
+                openURL(url)
+            } label: {
+                Text(text)
+                    .font(.caption)
+                    .underline()
+                    .foregroundStyle(Theme.muted)
+                    .frame(minHeight: 44)
+                    .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .accessibilityAddTraits(.isLink)
+        }
+    }
+}
+
+struct AboutPart: View {
+    let show: ShowResponse
+    let store: ScreenStore<ShowAboutResponse>
+
+    var body: some View {
+        if let overview = show.overview {
+            Text(overview)
+                .font(.subheadline)
+                .foregroundStyle(Theme.muted)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 8)
+        }
+
+        Part(store: store) { about in
+            if !about.trailers.isEmpty {
+                TrailerCard(trailers: about.trailers, artwork: show.backdropUrl)
+            }
+        }
+
+        FactRow(label: "Network", value: show.network)
+        FactRow(label: "Genres", value: show.genres)
+        FactRow(label: "Episodes", value: "\(show.watchedCount) watched of \(show.airedCount) aired")
+        FactRow(label: "Episode data", value: "Refreshed \(Format.day(show.refreshedAt))")
+    }
+}
+
+/// Opens the trailer on YouTube. It shows the title's own artwork, so YouTube
+/// hears nothing before the tap, as on the web.
+private struct TrailerCard: View {
+    let trailers: [Trailer]
+    let artwork: URL?
+    @State private var picked: String?
+    @Environment(\.openURL) private var openURL
+
+    var body: some View {
+        let trailer = trailers.first { $0.id == picked } ?? trailers[0]
+
+        VStack(alignment: .leading, spacing: 4) {
+            Button {
+                if let url = trailer.url { openURL(url) }
+            } label: {
+                Artwork(url: artwork)
+                    .frame(height: 180)
+                    .overlay { Theme.background.opacity(0.35) }
+                    .overlay {
+                        Image(systemName: "play.fill")
+                            .font(.title2)
+                            .foregroundStyle(Theme.onAccent)
+                            .frame(width: 60, height: 60)
+                            .background(Theme.accent, in: .circle)
+                    }
+                    .overlay(alignment: .bottom) {
+                        Text(trailer.name)
+                            .font(.footnote.weight(.medium))
+                            .lineLimit(1)
+                            .padding(10)
+                    }
+                    .clipShape(.rect(cornerRadius: 16))
+                    .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Play trailer on YouTube: \(trailer.name)")
+            .padding(.horizontal, 16)
+
+            if trailers.count > 1 {
+                ScrollView(.horizontal) {
+                    HStack(spacing: 8) {
+                        ForEach(trailers) { choice in
+                            Chip(text: choice.label, selected: choice.id == trailer.id) {
+                                picked = choice.id
+                            }
+                        }
+                    }
+                    .padding(.horizontal, 16)
+                }
+                .scrollIndicators(.hidden)
+            }
+        }
+        .padding(.vertical, 8)
+    }
+}
+
+/// A name and its value. Nothing without a value.
+private struct FactRow: View {
+    let label: String
+    let value: String?
+
+    var body: some View {
+        if let value {
+            HStack(spacing: 12) {
+                Text(label)
+                Spacer(minLength: 0)
+                Text(value)
+                    .foregroundStyle(Theme.muted)
+                    .multilineTextAlignment(.trailing)
+            }
+            .font(.subheadline)
+            .padding(.horizontal, 16)
+            .frame(minHeight: 48)
+            .overlay(alignment: .bottom) {
+                Rectangle().fill(Theme.border).frame(height: 1).padding(.leading, 16)
+            }
+            .accessibilityElement(children: .combine)
+        }
+    }
+}

@@ -15,6 +15,28 @@ enum Format {
         return rest == 0 ? "\(minutes / 60)h" : "\(minutes / 60)h \(rest)m"
     }
 
+    /// An average rating, always with one decimal: "8.0".
+    static func average(_ rating: Double) -> String {
+        String(format: "%.1f", (rating * 10).rounded() / 10)
+    }
+
+    /// A moment as "1 Oct 2026", on the phone's own calendar day. Not for air
+    /// dates, which go through `CalendarDay`.
+    static func day(_ moment: Date, timeZone: TimeZone = .current) -> String {
+        moment.formatted(
+            Date.FormatStyle(
+                locale: Locale(identifier: "en_GB"), calendar: Calendar(identifier: .gregorian),
+                timeZone: timeZone
+            ).day().month(.abbreviated).year())
+    }
+
+    /// "5 Jan 2026 – 9 Feb 2026", or one date for a single day.
+    static func days(_ first: Date?, _ last: Date?, timeZone: TimeZone = .current) -> String? {
+        var days = [first, last].compactMap { $0 }.map { day($0, timeZone: timeZone) }
+        if days.first == days.last { days = Array(days.prefix(1)) }
+        return days.isEmpty ? nil : days.joined(separator: " – ")
+    }
+
     /// The first letters of a nickname's first and last words.
     static func initials(_ nickname: String?) -> String {
         let letters = (nickname ?? "")

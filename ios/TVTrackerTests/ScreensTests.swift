@@ -130,11 +130,11 @@ extension ServerTests {
                 return (200, answer(watched: true))
             }
             await screens.show("100").load()
-            #expect(!screens.isWatched(try episode()))
+            #expect(!screens.isWatched(try episode(), of: "100"))
 
             let first = Task { await screens.mark("100-s2e2", watched: true) }
             try await Task.sleep(for: .milliseconds(100))
-            #expect(screens.isWatched(try episode()))
+            #expect(screens.isWatched(try episode(), of: "100"))
             await screens.mark("100-s2e2", watched: false)
             await first.value
 
@@ -147,8 +147,8 @@ extension ServerTests {
 
             await screens.mark("100-s2e2", watched: true, canUndo: true)
 
-            #expect(!screens.isWatched(try episode()))
-            #expect(screens.refusal == APIError.offline.message)
+            #expect(!screens.isWatched(try episode(), of: "100"))
+            #expect(screens.refusal == Refusal(message: APIError.offline.message))
             #expect(screens.undoable == nil)
             // It may have been saved with only the answer lost, so look again.
             #expect(sent.last != nil && sent.suffix(2).allSatisfy { $0.hasPrefix("GET") })
@@ -205,6 +205,186 @@ extension ServerTests {
             #expect(sent.count == 2)
             #expect(screens.watching.screen?.hero == nil)
             #expect(screens.watching.screen != nil)
+        }
+
+        // MARK: Changes from a show's page
+
+        /// The fixture's show as another season, with another status.
+        private func page(season: Int = 2, status: String = "paused") throws -> Data {
+            var show = try #require(
+                try JSONSerialization.jsonObject(with: fixture("show")) as? [String: Any])
+            var shown = try #require(show["season"] as? [String: Any])
+            shown["seasonNumber"] = season
+            show["season"] = shown
+            show["status"] = status
+            return try JSONSerialization.data(withJSONObject: show)
+        }
+
+        private var asked: [String] {
+            FakeServer.requests.map { request in
+                "\(request.httpMethod!) \(request.url!.absoluteString.split(separator: "/v1/")[1])"
+            }
+        }
+
+        @Test func everyChangeHasItsRequest() throws {
+            func line(_ change: ShowChange) -> String {
+                let request = change.request(showId: "100")
+                let body = request.body.map { String(decoding: $0, as: UTF8.self) }
+                return [request.method, request.path, body].compactMap { $0 }.joined(separator: " ")
+            }
+            #expect(line(.status(.paused)) == #"PUT shows/100/status {"status":"paused"}"#)
+            #expect(line(.untrack) == "DELETE shows/100/status")
+            #expect(line(.startOver) == "POST shows/100/start-over")
+            #expect(line(.season(3, watched: true)) == "PUT shows/100/seasons/3/watched")
+            #expect(line(.season(3, watched: false)) == "DELETE shows/100/seasons/3/watched")
+            #expect(line(.rating(episodeId: "e", 9)) == #"PUT episodes/e/rating {"rating":9}"#)
+            #expect(line(.rating(episodeId: "e", nil)) == "DELETE episodes/e/rating")
+        }
+
+        @Test func aChangeStaysOnTheSeasonAndShowsItsAnswer() async throws {
+            let paused = try page()
+            try serve { (200, paused) }
+            let store = screens.show("100")
+            await store.load()
+            FakeServer.requests = []
+
+            #expect(await screens.change("100", .status(.paused)))
+            await screens.watching.load()
+
+            #expect(asked.first == "PUT shows/100/status?season=2")
+            #expect(asked.contains("GET watching"))
+            #expect(!asked.contains { $0.hasPrefix("GET shows") })
+            #expect(store.screen?.status == .paused)
+            #expect(screens.changing.isEmpty)
+        }
+
+        /// The copy on disk predates the change, and the answer isn't kept there.
+        @Test func aChangeMakesTheSavedCopyOld() async throws {
+            let paused = try page()
+            try serve { (200, paused) }
+            await screens.show("100").load()
+            _ = await screens.change("100", .status(.paused))
+            await screens.watching.load()
+
+            let later = Screens(session: session)
+            FakeServer.requests = []
+            await later.show("100").loadIfOld()
+            #expect(asked == ["GET shows/100"])
+        }
+
+        @Test func startingOverGoesBackToTheStart() async throws {
+            let first = try page(season: 1)
+            try serve { (200, first) }
+            await screens.show("100").ask(for: .season(2))
+            FakeServer.requests = []
+
+            _ = await screens.change("100", .startOver)
+
+            #expect(asked.first == "POST shows/100/start-over")
+            #expect(screens.show("100").screen?.season?.seasonNumber == 1)
+        }
+
+        @Test func aChangeShowsAtOnceAndASecondIsIgnored() async throws {
+            let show = try fixture("show")
+            try serve {
+                Thread.sleep(forTimeInterval: 0.3)
+                return (200, show)
+            }
+            await screens.show("100").load()
+            let episodes = try #require(screens.show("100").screen?.season?.episodes)
+            #expect(screens.rating(episodes[0], of: "100") == 9)
+
+            let marking = Task { await screens.change("100", .season(2, watched: true)) }
+            try await Task.sleep(for: .milliseconds(100))
+            // Only what is out.
+            #expect(episodes.map { screens.isWatched($0, of: "100") } == [true, true, false])
+            #expect(await screens.change("100", .untrack) == false)
+            #expect(await marking.value)
+            #expect(sent.filter { !$0.hasPrefix("GET") }.count == 1)
+
+            let clearing = Task {
+                await screens.change("100", .rating(episodeId: episodes[0].id, nil))
+            }
+            try await Task.sleep(for: .milliseconds(100))
+            #expect(screens.rating(episodes[0], of: "100") == nil)
+            _ = await clearing.value
+        }
+
+        @Test func aRefusedChangeSaysWhyAndLooksAgain() async throws {
+            try serve { (403, Data(#"{"error":{"code":"not_allowed","message":"No."}}"#.utf8)) }
+            await screens.show("100").load()
+            FakeServer.requests = []
+
+            #expect(await screens.change("100", .status(.paused)) == false)
+            await screens.show("100").load()
+
+            #expect(screens.refusal == Refusal(message: "No."))
+            #expect(screens.show("100").screen?.status == .watching)
+            #expect(asked.contains("GET shows/100?season=2"))
+        }
+
+        /// The answer was written before an episode was marked, so it isn't shown.
+        @Test func anAnswerOlderThanAMarkIsAskedForAgain() async throws {
+            let paused = try page()
+            try serve {
+                Thread.sleep(forTimeInterval: 0.3)
+                return (200, paused)
+            }
+            let store = screens.show("100")
+            await store.load()
+
+            let change = Task { await screens.change("100", .status(.paused)) }
+            try await Task.sleep(for: .milliseconds(100))
+            store.update { _ in }
+            _ = await change.value
+
+            #expect(store.screen?.status == .watching)
+        }
+
+        @Test func anotherSeasonIsAskedForAndNotKept() async throws {
+            let first = try page(season: 1)
+            let show = try fixture("show")
+            FakeServer.answer = { (200, $0.url!.query() == nil ? show : first) }
+            let store = screens.show("100")
+            await store.load()
+
+            await store.ask(for: .season(1))
+            #expect(asked.last == "GET shows/100?season=1")
+            #expect(store.screen?.season?.seasonNumber == 1)
+            let kept: ShowResponse = try APIClient.decode(try #require(cache.read("shows/100")).data)
+            #expect(kept.season?.seasonNumber == 2)
+
+            // The next visit starts at the season being watched again.
+            store.forgetQuery()
+            await store.loadIfOld()
+            #expect(asked.last == "GET shows/100")
+        }
+
+        @Test func aFailedRefreshStillLoadsThePage() async throws {
+            try serve { (502, Data(#"{"error":{"code":"upstream","message":"TMDB."}}"#.utf8)) }
+
+            await screens.refresh("100")
+
+            #expect(asked == ["POST shows/100/refresh", "GET shows/100"])
+            #expect(screens.show("100").screen != nil)
+            #expect(screens.refusal == Refusal(title: "Couldn't refresh", message: "TMDB."))
+        }
+
+        /// The screen already says there is no connection.
+        @Test func refreshingOfflineIsNotARefusal() async throws {
+            FakeServer.answer = { _ in throw URLError(.notConnectedToInternet) }
+            await screens.refresh("100")
+            #expect(screens.show("100").failure == .offline)
+            #expect(screens.refusal == nil)
+        }
+
+        @Test func unmarkingTakesTheRatingAndTheSeasonsCount() throws {
+            var show: ShowResponse = try APIClient.decode(fixture("show"))
+            show.settle(
+                EpisodeWatchedResponse(
+                    episodeId: "100-s2e1", watched: false, showId: "100", show: nil))
+            #expect(show.season?.episodes[0].rating == nil)
+            #expect(show.seasons.map(\.watchedCount) == [2, 0, 0])
         }
     }
 }

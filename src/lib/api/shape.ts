@@ -162,6 +162,7 @@ function toEpisode(
     episodeNumber: episode.episodeNumber,
     name: episode.name,
     overview: episode.overview,
+    stillUrl: backdropUrl(episode.stillPath, "w780"),
     runtime: episode.runtime,
     airDate: episode.airDate?.toISOString() ?? null,
     aired: episode.aired,

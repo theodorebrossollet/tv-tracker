@@ -178,18 +178,6 @@ struct WatchingView<Profile: View>: View {
     }
 }
 
-/// A whole row that opens something. Not a `NavigationLink`, which adds an arrow
-/// of its own inside a list.
-private struct RowButton<Label: View>: View {
-    let action: @MainActor () -> Void
-    @ViewBuilder let label: Label
-
-    var body: some View {
-        Button(action: action) { label.contentShape(.rect) }
-            .buttonStyle(.plain)
-    }
-}
-
 private struct ContinueRow: View {
     let show: WatchingShow
     let marking: Bool
@@ -328,24 +316,5 @@ private struct CompactRow<Text: View, Trailing: View>: View {
         .padding(.horizontal, 16)
         .padding(.vertical, 9)
         .accessibilityElement(children: .combine)
-    }
-}
-
-private struct MoreButton: View {
-    let left: Int
-    let step: Int
-    let action: @MainActor () -> Void
-
-    var body: some View {
-        if left > 0 {
-            Button(action: action) {
-                Text("Show \(min(left, step)) more")
-                    .font(.subheadline.weight(.medium))
-                    .foregroundStyle(Theme.muted)
-                    .frame(maxWidth: .infinity, minHeight: 44)
-                    .contentShape(.rect)
-            }
-            .buttonStyle(.plain)
-        }
     }
 }
