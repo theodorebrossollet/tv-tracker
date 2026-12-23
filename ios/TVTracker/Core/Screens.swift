@@ -12,6 +12,12 @@ struct ChangeRequest {
         self.path = path
         self.body = body.isEmpty ? nil : try? JSONEncoder().encode(body)
     }
+
+    init(_ method: String, _ path: String, settings: ListSettings) {
+        self.method = method
+        self.path = path
+        body = try? JSONEncoder().encode(settings)
+    }
 }
 
 /// Something changed from a show's page. The server answers each with the whole
@@ -86,6 +92,7 @@ final class Screens {
     let me: ScreenStore<MeResponse>
     let libraryShows: ScreenStore<LibraryShowsResponse>
     let libraryMovies: ScreenStore<LibraryMoviesResponse>
+    let lists: ScreenStore<ListsResponse>
     let search: TitleSearch
     /// Shows opened since launch, so going back to one finds it as it was left.
     @ObservationIgnored private var shows: [String: ScreenStore<ShowResponse>] = [:]
@@ -93,6 +100,7 @@ final class Screens {
     @ObservationIgnored private var abouts: [String: ScreenStore<ShowAboutResponse>] = [:]
     @ObservationIgnored private var movies: [String: ScreenStore<MovieResponse>] = [:]
     @ObservationIgnored private var movieExtras: [String: ScreenStore<MovieExtrasResponse>] = [:]
+    @ObservationIgnored private var openedLists: [String: ScreenStore<ListResponse>] = [:]
 
     /// Episodes whose change is on its way, and what each will be. Views draw it
     /// over the store's copy, and it is gone once the server has answered, so a
@@ -102,6 +110,10 @@ final class Screens {
     private(set) var changing: [String: ShowChange] = [:]
     /// And by movie: TMDB numbers the two apart, so they can share an id.
     private(set) var changingMovies: [String: MovieChange] = [:]
+    /// Titles being put on a list (true) or taken off it.
+    private(set) var listing: [ListSpot: Bool] = [:]
+    /// Ticks on their way, by list item, and what each will be.
+    private(set) var ticking: [String: Bool] = [:]
     /// Why the last change wasn't saved, until it has been read.
     var refusal: Refusal?
     /// A sheet covers the alert that says `refusal`, so it says it itself.
@@ -117,6 +129,7 @@ final class Screens {
         me = ScreenStore("me", session: session)
         libraryShows = ScreenStore("library", query: .type("shows"), session: session)
         libraryMovies = ScreenStore("library", query: .type("movies"), session: session)
+        lists = ScreenStore("lists", session: session)
         search = TitleSearch(session: session)
     }
 
@@ -159,6 +172,16 @@ final class Screens {
         movieExtras[id] = store
         return store
     }
+
+    func list(_ id: String) -> ScreenStore<ListResponse> {
+        if let store = openedLists[id] { return store }
+        let store = ScreenStore<ListResponse>("lists/\(id)", session: session)
+        openedLists[id] = store
+        return store
+    }
+
+    /// A search of its own, for adding to a list.
+    func newSearch() -> TitleSearch { TitleSearch(session: session) }
 
     func isWatched(_ episode: ShowEpisode, of showId: String) -> Bool {
         if let marked = marking[episode.id] { return marked }
@@ -206,6 +229,14 @@ final class Screens {
         }
     }
 
+    /// Whether a title is on a list, or is about to be. `itemId` is what it has
+    /// there now.
+    func isListed(_ title: TitleKey, on listId: String, itemId: String?) -> Bool {
+        listing[ListSpot(listId: listId, title: title)] ?? (itemId != nil)
+    }
+
+    func isTicked(_ item: ListItem) -> Bool { ticking[item.itemId] ?? item.ticked }
+
     func forgetUndo(_ episodeId: String) {
         if undoable == episodeId { undoable = nil }
     }
@@ -226,6 +257,7 @@ final class Screens {
                 watched ? "PUT" : "DELETE", "episodes/\(episodeId)/watched")
             settle(answer)
             show = shows[answer.showId]
+            outdateLists(holding: TitleKey(kind: .show, id: answer.showId))
             marking[episodeId] = nil
             if canUndo { undoable = episodeId }
         } catch {
@@ -255,7 +287,9 @@ final class Screens {
         let page = show(showId)
         // Starting over goes back to the first season; the rest stay put.
         page.stay(on: change == .startOver ? nil : page.screen?.season.map { .season($0.seasonNumber) })
-        let saved = await save(change.request(showId: showId), to: page, in: libraryShows)
+        let saved = await save(
+            change.request(showId: showId), to: page, of: TitleKey(kind: .show, id: showId),
+            in: libraryShows)
         if saved { search.settle(.show, showId, status: page.screen?.status?.rawValue) }
         return saved
     }
@@ -267,28 +301,153 @@ final class Screens {
         defer { changingMovies[movieId] = nil }
 
         let page = movie(movieId)
-        let saved = await save(change.request(movieId: movieId), to: page, in: libraryMovies)
+        let saved = await save(
+            change.request(movieId: movieId), to: page, of: TitleKey(kind: .movie, id: movieId),
+            in: libraryMovies)
         if saved { search.settle(.movie, movieId, status: page.screen?.status?.rawValue) }
         return saved
     }
 
     private func save<Page, Library>(
-        _ request: ChangeRequest, to page: ScreenStore<Page>, in library: ScreenStore<Library>
+        _ request: ChangeRequest, to page: ScreenStore<Page>, of title: TitleKey,
+        in library: ScreenStore<Library>
     ) async -> Bool {
+        let saved = await save(request, to: page)
+        reloadOthers(showing: title, library)
+        if !saved { Task { await search.askAgain() } }
+        return saved
+    }
+
+    private func save<Page>(_ request: ChangeRequest, to page: ScreenStore<Page>) async -> Bool {
         refusal = nil
         do {
-            try await send(request, to: page, in: library)
+            try await send(request, to: page)
             return true
         } catch {
-            guard let error = error as? APIError else { return false }
-            refusal = Refusal(message: error.message)
+            refuse(error)
             // It may have been saved and only the answer lost.
             outdate(page)
-            reloadLists(library)
-            Task { await search.askAgain() }
             return false
         }
     }
+
+    /// Says why a change wasn't saved. Anything but an `APIError` is a sign-out,
+    /// which has its own screen.
+    private func refuse(_ error: any Error) {
+        if let error = error as? APIError { refusal = Refusal(message: error.message) }
+    }
+
+    // MARK: Lists
+
+    /// Puts a title on a list or, given the `itemId` it has there, takes it off.
+    /// A second change to the same one while it is on its way is ignored.
+    func setListed(_ title: TitleKey, on listId: String, itemId: String?) async -> Bool {
+        let spot = ListSpot(listId: listId, title: title)
+        guard listing[spot] == nil else { return false }
+        listing[spot] = itemId == nil
+        defer { listing[spot] = nil }
+
+        let items = "lists/\(listId)/items"
+        let request =
+            itemId.map { ChangeRequest("DELETE", "\(items)/\($0)") }
+            ?? ChangeRequest("POST", items, body: ["kind": title.kind.rawValue, "id": title.id])
+        let page = list(listId)
+        guard await save(request, to: page) else {
+            outdate(lists)
+            outdatePage(of: title)
+            return false
+        }
+        if let list = page.screen { settle(list) }
+        return true
+    }
+
+    /// Ticks a title off a "together" list, or unticks it. Nothing else shows it.
+    func tick(_ item: ListItem, on listId: String) async {
+        guard ticking[item.itemId] == nil else { return }
+        ticking[item.itemId] = !item.ticked
+        defer { ticking[item.itemId] = nil }
+        _ = await save(
+            ChangeRequest(
+                item.ticked ? "DELETE" : "PUT", "lists/\(listId)/items/\(item.itemId)/ticked"),
+            to: list(listId))
+    }
+
+    func updateList(_ id: String, _ settings: ListSettings) async -> Bool {
+        let page = list(id)
+        guard await save(ChangeRequest("PUT", "lists/\(id)", settings: settings), to: page) else {
+            outdate(lists)
+            return false
+        }
+        if let list = page.screen { settle(list) }
+        return true
+    }
+
+    /// Makes a list, with `title` on it when there is one, and returns its id.
+    func createList(_ settings: ListSettings, adding title: TitleKey? = nil) async -> String? {
+        refusal = nil
+        let request = ChangeRequest("POST", "lists", settings: settings)
+        do {
+            let list: ListResponse = try await session.write(
+                request.method, request.path, body: request.body)
+            self.list(list.id).replace(with: list)
+            settle(list)
+            if let title, await !setListed(title, on: list.id, itemId: nil), let refusal {
+                self.refusal = Refusal(
+                    message: "The list was created, but this wasn't added to it: \(refusal.message)")
+            }
+            return list.id
+        } catch {
+            refuse(error)
+            outdate(lists)
+            if let title { outdatePage(of: title) }
+            return nil
+        }
+    }
+
+    func deleteList(_ id: String) async -> Bool {
+        guard await save(ChangeRequest("DELETE", "lists/\(id)"), to: lists) else { return false }
+        list(id).update { _ in }
+        updateMemberships { _, lists in lists.removeAll { $0.listId == id } }
+        return true
+    }
+
+    /// Puts a changed list into the screens that name it.
+    private func settle(_ list: ListResponse) {
+        lists.update { $0.settle(list) }
+        outdate(lists)
+        updateMemberships { title, lists in lists.settle(list, for: title) }
+    }
+
+    /// Changes the lists offered on every title's page opened so far.
+    private func updateMemberships(_ change: (TitleKey, inout [ListMembership]) -> Void) {
+        for (id, page) in shows {
+            guard let old = page.screen?.lists else { continue }
+            var new = old
+            change(TitleKey(kind: .show, id: id), &new)
+            if new != old { page.update { $0.lists = new } }
+        }
+        for (id, page) in movies {
+            guard let old = page.screen?.lists else { continue }
+            var new = old
+            change(TitleKey(kind: .movie, id: id), &new)
+            if new != old { page.update { $0.lists = new } }
+        }
+    }
+
+    private func outdatePage(of title: TitleKey) {
+        switch title.kind {
+        case .show: if let page = shows[title.id] { outdate(page) }
+        case .movie: if let page = movies[title.id] { outdate(page) }
+        case .other: break
+        }
+    }
+
+    /// A list shows its titles' status and rating.
+    private func outdateLists(holding title: TitleKey) {
+        for list in openedLists.values where list.screen?.itemId(of: title) != nil { outdate(list) }
+    }
+
+    // MARK: Sending
 
     /// Has the server check TMDB for new episodes. It has a task of its own for
     /// the reason `ScreenStore.load` does.
@@ -296,8 +455,8 @@ final class Screens {
         let page = show(showId)
         await Task {
             do {
-                try await send(
-                    ChangeRequest("POST", "\(Self.path(showId))/refresh"), to: page, in: libraryShows)
+                try await send(ChangeRequest("POST", "\(Self.path(showId))/refresh"), to: page)
+                reloadOthers(showing: TitleKey(kind: .show, id: showId), libraryShows)
             } catch let error as APIError {
                 // The page itself may still be had, and says so when it isn't.
                 await page.load()
@@ -309,9 +468,7 @@ final class Screens {
     }
 
     /// Sends a change whose answer is the whole page.
-    private func send<Page, Library>(
-        _ request: ChangeRequest, to page: ScreenStore<Page>, in library: ScreenStore<Library>
-    ) async throws {
+    private func send<Page>(_ request: ChangeRequest, to page: ScreenStore<Page>) async throws {
         let asked = page.updates
         let answer: Page = try await session.write(
             request.method, request.path, query: [page.query].compactMap { $0 },
@@ -323,14 +480,14 @@ final class Screens {
             page.update { _ in }
             await page.load()
         }
-        reloadLists(library)
     }
 
     /// For a change whose answer doesn't say what it did to those screens.
-    private func reloadLists<Library>(_ library: ScreenStore<Library>) {
+    private func reloadOthers<Library>(showing title: TitleKey, _ library: ScreenStore<Library>) {
         watching.update { _ in }
         Task { await watching.load() }
         outdate(library)
+        outdateLists(holding: title)
     }
 
     /// Fetches a screen again if it has been opened, so going back to it shows

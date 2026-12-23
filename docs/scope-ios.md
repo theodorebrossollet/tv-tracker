@@ -152,6 +152,12 @@ Choices made while drawing, to confirm on a phone:
 - **The Library opens as posters**, where the web starts with rows, and the
   phone keeps its own choice. A long section shows 30 titles and "Show more". A
   status is changed from the title's page, not from its row.
+- **Titles are put on a list from the list or from the title's page.** The Search
+  tab only adds to the watchlist. The list's own search can also take a title
+  off, as drawn, where the web's only adds.
+- **A list opens as rows**, because the posters have no room for ticks, and the
+  phone keeps its own choice. "Mark watched" and "Remove from list" are in a
+  row's menu.
 - **Smaller-looking controls keep a 44pt touch area** around them (chips,
   episode checks, the avatar).
 

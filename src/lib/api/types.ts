@@ -514,7 +514,7 @@ export interface ListSummary {
   posterUrls: string[];
 }
 
-/** `GET /api/v1/lists` */
+/** `GET /api/v1/lists`, and the answer to deleting one. */
 export interface ListsResponse {
   /** Newest first. */
   lists: ListSummary[];
@@ -538,7 +538,7 @@ export interface ListItem {
   rating: number | null;
 }
 
-/** `GET /api/v1/lists/:id` */
+/** `GET /api/v1/lists/:id`, and the answer to every other change to a list. */
 export interface ListResponse {
   id: string;
   name: string;

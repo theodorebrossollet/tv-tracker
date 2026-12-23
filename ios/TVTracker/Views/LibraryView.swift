@@ -10,7 +10,7 @@ struct LibraryView<Profile: View>: View {
     /// Full rows of three posters. The web shows ten at a time.
     private static var pageSize: Int { 30 }
     @Environment(\.scenePhase) private var scenePhase
-    @AppStorage("libraryLayout") private var layout = LibraryLayout.posters
+    @AppStorage("libraryLayout") private var layout = TitleLayout.posters
     @State private var kind = LibraryKind.shows
     @State private var tab = LibraryTab.watchlist
     /// By section.
@@ -136,80 +136,11 @@ struct LibraryView<Profile: View>: View {
     }
 }
 
-/// Kept on the phone. The website remembers its own.
-private enum LibraryLayout: String {
-    case posters, rows
-
-    var other: LibraryLayout { self == .posters ? .rows : .posters }
-
-    var symbol: String { self == .posters ? "square.grid.2x2" : "list.bullet" }
-
-    var spacing: CGFloat { self == .posters ? 14 : 8 }
-
-    var columns: [GridItem] {
-        Array(
-            repeating: GridItem(.flexible(), spacing: 10, alignment: .top),
-            count: self == .posters ? 3 : 1)
-    }
-}
-
 extension LibraryKind {
     fileprivate func link(_ id: String) -> TitleLink {
         switch self {
         case .shows: .show(id)
         case .movies: .movie(id)
-        }
-    }
-}
-
-extension LibraryTitle {
-    fileprivate var line: String {
-        [detail, rating].compactMap { $0 }.joined(separator: " · ")
-    }
-
-    /// The posters show less than this, so it is said for both.
-    fileprivate var spokenDetail: String {
-        [isDone ? "Done" : nil, detail, rating.map { "Rated \($0.dropFirst(2))" }]
-            .compactMap { $0 }
-            .joined(separator: ", ")
-    }
-}
-
-private struct PosterCell: View {
-    let title: LibraryTitle
-    let isQuiet: Bool
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Artwork(url: title.posterUrl)
-                .aspectRatio(2 / 3, contentMode: .fit)
-                .opacity(isQuiet ? 0.7 : 1)
-                .overlay(alignment: .topTrailing) {
-                    if title.isDone {
-                        Image(systemName: "checkmark")
-                            .font(.caption2.weight(.bold))
-                            .foregroundStyle(Theme.onAccent)
-                            .frame(width: 22, height: 22)
-                            .background(Theme.accent, in: .circle)
-                            .padding(6)
-                    }
-                }
-                .overlay(alignment: .bottomLeading) {
-                    if let rating = title.rating {
-                        Text(rating)
-                            .font(.caption2.weight(.semibold))
-                            .monospacedDigit()
-                            .padding(.horizontal, 7)
-                            .padding(.vertical, 2)
-                            .background(Theme.background.opacity(0.75), in: .capsule)
-                            .padding(6)
-                    }
-                }
-                .clipShape(.rect(cornerRadius: 10))
-            Text(title.name)
-                .font(.caption.weight(.medium))
-                .foregroundStyle(isQuiet ? Theme.muted : Theme.foreground)
-                .lineLimit(1)
         }
     }
 }

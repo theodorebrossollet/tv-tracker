@@ -35,17 +35,8 @@ struct SearchView: View {
 
     @ViewBuilder
     private func answer(_ search: TitleSearch) -> some View {
-        if search.question == nil {
-            if search.recent.isEmpty {
-                note("Find any show or movie, then add it to your watchlist.")
-            } else {
-                recent(search)
-            }
-        } else if let results = search.results {
-            if results.isEmpty {
-                note("No results for “\(search.question?.text ?? "")”.")
-            }
-            ForEach(results, id: \.key) { result in
+        if search.question != nil {
+            SearchAnswer(search: search) { result in
                 ResultRow(
                     result: result,
                     status: screens.status(of: result),
@@ -53,7 +44,7 @@ struct SearchView: View {
                     isChanging: screens.isChanging(result),
                     open: {
                         search.remember()
-                        open(result.kind == .movie ? .movie(result.id) : .show(result.id))
+                        open(TitleLink(result.key))
                     },
                     setWatchlist: { listed in
                         search.remember()
@@ -61,21 +52,11 @@ struct SearchView: View {
                     }
                 )
             }
-        } else if let failure = search.failure {
-            PartFailure(failure: failure) { await search.ask() }
+        } else if search.recent.isEmpty {
+            SearchNote("Find any show or movie, then add it to your watchlist.")
         } else {
-            PartLoading()
+            recent(search)
         }
-    }
-
-    private func note(_ text: String) -> some View {
-        Text(text)
-            .font(.subheadline)
-            .foregroundStyle(Theme.muted)
-            .multilineTextAlignment(.center)
-            .frame(maxWidth: .infinity)
-            .padding(.horizontal, 24)
-            .padding(.vertical, 40)
     }
 
     @ViewBuilder
@@ -96,6 +77,82 @@ struct SearchView: View {
     }
 }
 
+/// What a search found, once something is typed.
+struct SearchAnswer<Row: View>: View {
+    let search: TitleSearch
+    @ViewBuilder let row: (SearchResult) -> Row
+
+    var body: some View {
+        if let results = search.results {
+            if results.isEmpty {
+                SearchNote("No results for “\(search.question?.text ?? "")”.")
+            }
+            ForEach(results, id: \.key) { row($0) }
+        } else if let failure = search.failure {
+            PartFailure(failure: failure) { await search.ask() }
+        } else {
+            PartLoading()
+        }
+    }
+}
+
+struct SearchNote: View {
+    let text: String
+
+    init(_ text: String) {
+        self.text = text
+    }
+
+    var body: some View {
+        Text(text)
+            .font(.subheadline)
+            .foregroundStyle(Theme.muted)
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: .infinity)
+            .padding(.horizontal, 24)
+            .padding(.vertical, 40)
+    }
+}
+
+/// A result's poster, title and year.
+struct ResultLabel: View {
+    let result: SearchResult
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Artwork(url: result.posterUrl)
+                .frame(width: 46, height: 69)
+                .clipShape(.rect(cornerRadius: 8))
+            VStack(alignment: .leading, spacing: 3) {
+                Text(result.title)
+                    .font(.callout.weight(.semibold))
+                    .lineLimit(2)
+                Text(result.detail)
+                    .font(.footnote)
+                    .monospacedDigit()
+                    .foregroundStyle(Theme.muted)
+            }
+        }
+    }
+}
+
+/// The round "+", or a tick once it is added.
+struct AddedMark: View {
+    let isAdded: Bool
+    let isChanging: Bool
+    var plain = Theme.surface
+
+    var body: some View {
+        Image(systemName: isAdded ? "checkmark" : "plus")
+            .font(.callout.weight(.semibold))
+            .foregroundStyle(isAdded ? Theme.onAccent : Theme.foreground)
+            .frame(width: 44, height: 44)
+            .background(isAdded ? Theme.accent : plain, in: .circle)
+            .opacity(isChanging ? 0.6 : 1)
+            .contentShape(.circle)
+    }
+}
+
 private struct ResultRow: View {
     let result: SearchResult
     let status: String?
@@ -108,18 +165,7 @@ private struct ResultRow: View {
         HStack(spacing: 8) {
             RowButton(action: open) {
                 HStack(spacing: 12) {
-                    Artwork(url: result.posterUrl)
-                        .frame(width: 46, height: 69)
-                        .clipShape(.rect(cornerRadius: 8))
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(result.title)
-                            .font(.callout.weight(.semibold))
-                            .lineLimit(2)
-                        Text(result.detail)
-                            .font(.footnote)
-                            .monospacedDigit()
-                            .foregroundStyle(Theme.muted)
-                    }
+                    ResultLabel(result: result)
                     Spacer(minLength: 0)
                     if let status, !canToggle {
                         Text(SearchResult.label(status))
@@ -143,13 +189,7 @@ private struct ResultRow: View {
         Button {
             setWatchlist(status == nil)
         } label: {
-            Image(systemName: status == nil ? "plus" : "checkmark")
-                .font(.callout.weight(.semibold))
-                .foregroundStyle(status == nil ? Theme.foreground : Theme.onAccent)
-                .frame(width: 44, height: 44)
-                .background(status == nil ? Theme.surface : Theme.accent, in: .circle)
-                .opacity(isChanging ? 0.6 : 1)
-                .contentShape(.circle)
+            AddedMark(isAdded: status != nil, isChanging: isChanging)
         }
         .buttonStyle(.plain)
         .disabled(isChanging)

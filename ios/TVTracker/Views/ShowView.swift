@@ -12,6 +12,7 @@ struct ShowView: View {
 
     private enum Sheet: Hashable, Identifiable {
         case status
+        case lists
         case episode(String)
 
         var id: Self { self }
@@ -57,6 +58,10 @@ struct ShowView: View {
                     switch sheet {
                     case .status:
                         StatusSheet(show: show, screens: screens)
+                    case .lists:
+                        ListPicker(
+                            title: TitleKey(kind: .show, id: id), lists: show.lists ?? [],
+                            screens: screens)
                     case .episode(let episodeId):
                         if let episode = show.season?.episodes.first(where: { $0.id == episodeId }) {
                             EpisodeSheet(show: show, episode: episode, screens: screens) {
@@ -87,9 +92,12 @@ struct ShowView: View {
         List {
             Group {
                 ShowHeader(show: show, topInset: topInset)
-                HStack {
+                HStack(spacing: 8) {
                     StatusPill(label: StatusText(show: show, change: screens.changing[id]).label) {
                         sheet = .status
+                    }
+                    if show.lists != nil {
+                        PillButton(text: "Add to list", symbol: "plus") { sheet = .lists }
                     }
                     Spacer(minLength: 0)
                 }

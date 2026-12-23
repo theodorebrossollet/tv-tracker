@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// A main screen's name, with the avatar beside it.
+/// A main screen's name, with the avatar and any other button beside it.
 struct ScreenHeader<Profile: View>: View {
     let title: String
     @ViewBuilder let profile: Profile
@@ -240,6 +240,29 @@ struct RowButton<Label: View>: View {
     }
 }
 
+struct PillButton: View {
+    let text: String
+    var symbol: String?
+    var isMain = false
+    let action: @MainActor () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 6) {
+                if let symbol { Image(systemName: symbol).font(.footnote.weight(.bold)) }
+                Text(text).lineLimit(1)
+            }
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(isMain ? Theme.onAccent : Theme.foreground)
+            .padding(.horizontal, 16)
+            .frame(minHeight: 44)
+            .background(isMain ? Theme.accent : Theme.surface, in: .capsule)
+            .contentShape(.capsule)
+        }
+        .buttonStyle(.plain)
+    }
+}
+
 struct MoreButton: View {
     let left: Int
     let step: Int
@@ -390,12 +413,7 @@ struct FittedSheet<Content: View>: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 content
-                if let refusal = screens.refusal {
-                    Text(refusal.message)
-                        .font(.footnote)
-                        .foregroundStyle(Theme.danger)
-                        .padding(.top, 12)
-                }
+                RefusalText(screens: screens).padding(.top, 12)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 16)
@@ -408,10 +426,30 @@ struct FittedSheet<Content: View>: View {
         .presentationDetents([.height(height)])
         .presentationDragIndicator(.visible)
         .presentationBackground(Theme.surfaceRaised)
-        .onAppear { screens.sheetIsOpen = true }
-        .onDisappear {
-            screens.refusal = nil
-            screens.sheetIsOpen = false
+        .holdsRefusals(screens)
+    }
+}
+
+/// Why the last change wasn't saved, inside a sheet that `holdsRefusals`.
+struct RefusalText: View {
+    let screens: Screens
+
+    var body: some View {
+        if let refusal = screens.refusal {
+            Text(refusal.message)
+                .font(.footnote)
+                .foregroundStyle(Theme.danger)
         }
+    }
+}
+
+extension View {
+    /// For a sheet that shows `RefusalText`: no alert opens under it.
+    func holdsRefusals(_ screens: Screens) -> some View {
+        onAppear { screens.sheetIsOpen = true }
+            .onDisappear {
+                screens.refusal = nil
+                screens.sheetIsOpen = false
+            }
     }
 }

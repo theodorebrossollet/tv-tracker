@@ -209,13 +209,13 @@ enum TitleKind: String, Decodable, Sendable {
     }
 }
 
-struct SearchResult: Decodable, Sendable, Identifiable {
-    /// TMDB numbers shows and movies apart, so the two together say which.
-    struct Key: Hashable {
-        let kind: TitleKind
-        let id: String
-    }
+/// TMDB numbers shows and movies apart, so the two together say which.
+struct TitleKey: Hashable, Sendable {
+    let kind: TitleKind
+    let id: String
+}
 
+struct SearchResult: Decodable, Sendable, Identifiable {
     let kind: TitleKind
     let id: String
     let title: String
@@ -224,11 +224,62 @@ struct SearchResult: Decodable, Sendable, Identifiable {
     /// A `TrackStatus` or a `MovieStatus`; null when it isn't tracked.
     var status: String?
 
-    var key: Key { Key(kind: kind, id: id) }
+    var key: TitleKey { TitleKey(kind: kind, id: id) }
 }
 
 struct SearchResponse: Decodable, Sendable {
     let results: [SearchResult]
+}
+
+struct ListSummary: Decodable, Sendable, Identifiable {
+    let id: String
+    let name: String
+    /// A "together" list: only its own ticks count, not what was watched.
+    let trackSeparately: Bool
+    let itemCount: Int
+    /// Up to three, newest title first.
+    let posterUrls: [URL]
+}
+
+struct ListsResponse: Decodable, Sendable {
+    /// Newest first.
+    var lists: [ListSummary]
+}
+
+struct ListItem: Decodable, Sendable {
+    /// What to tick or remove.
+    let itemId: String
+    let kind: TitleKind
+    let id: String
+    let title: String
+    let posterUrl: URL?
+    let year: String?
+    /// A `TrackStatus` or a `MovieStatus`; null when it isn't tracked.
+    let status: String?
+    /// A show that is over and fully watched.
+    let finished: Bool
+    /// Means something only on a "together" list.
+    let ticked: Bool
+    /// A show's is an average.
+    let rating: Double?
+}
+
+/// One list, and the answer to every change to it.
+struct ListResponse: Decodable, Sendable {
+    let id: String
+    let name: String
+    let trackSeparately: Bool
+    /// Both newest first.
+    let toWatch: [ListItem]
+    let watched: [ListItem]
+}
+
+/// One of the account's lists, on a title's page.
+struct ListMembership: Decodable, Sendable, Equatable {
+    let listId: String
+    let name: String
+    /// What to remove to take the title off; null when it isn't on the list.
+    let itemId: String?
 }
 
 struct ShowEpisode: Decodable, Sendable, Identifiable {
@@ -274,8 +325,7 @@ struct PastRun: Decodable, Sendable, Identifiable {
     var id: Int { runNumber }
 }
 
-/// The show page, and the answer to every change made from it. The API also
-/// sends the account's lists, which the app doesn't use yet.
+/// The show page, and the answer to every change made from it.
 struct ShowResponse: Decodable, Sendable, WatchProgress {
     struct Season: Decodable, Sendable {
         let seasonNumber: Int
@@ -324,6 +374,8 @@ struct ShowResponse: Decodable, Sendable, WatchProgress {
     /// The season asked for, or the one being watched. Null for a show with no
     /// episodes.
     var season: Season?
+    /// Newest first; null when they couldn't be read.
+    var lists: [ListMembership]?
 }
 
 struct Country: Decodable, Sendable, Identifiable {
@@ -410,8 +462,7 @@ struct PastWatch: Decodable, Sendable, Identifiable {
     var id: Date { watchedAt }
 }
 
-/// The movie page, and the answer to every change made from it. The API also
-/// sends the account's lists, which the app doesn't use yet.
+/// The movie page, and the answer to every change made from it.
 struct MovieResponse: Decodable, Sendable {
     let id: String
     let title: String
@@ -430,6 +481,8 @@ struct MovieResponse: Decodable, Sendable {
     /// Newest first; null when they couldn't be read.
     let pastWatches: [PastWatch]?
     let resetHistory: ResetHistory?
+    /// Newest first; null when they couldn't be read.
+    var lists: [ListMembership]?
 }
 
 /// What comes live from TMDB. Either half can be missing without the other.

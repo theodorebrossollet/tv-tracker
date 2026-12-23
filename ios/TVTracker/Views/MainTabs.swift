@@ -1,9 +1,14 @@
 import SwiftUI
 
-/// Where a tap on a title leads.
+/// A page a tab can open.
 enum TitleLink: Hashable {
     case show(String)
     case movie(String)
+    case list(String)
+
+    init(_ title: TitleKey) {
+        self = title.kind == .movie ? .movie(title.id) : .show(title.id)
+    }
 }
 
 struct MainTabs: View {
@@ -11,6 +16,7 @@ struct MainTabs: View {
     @State private var screens: Screens
     @State private var watchingPath: [TitleLink] = []
     @State private var libraryPath: [TitleLink] = []
+    @State private var listsPath: [TitleLink] = []
     @State private var searchPath: [TitleLink] = []
     @Environment(\.scenePhase) private var scenePhase
 
@@ -32,7 +38,11 @@ struct MainTabs: View {
                 }
             }
             Tab("Discover", systemImage: "sparkles") { NotBuiltYet(name: "Discover") }
-            Tab("Lists", systemImage: "list.bullet") { NotBuiltYet(name: "Lists") }
+            Tab("Lists", systemImage: "list.bullet") {
+                titles($listsPath) {
+                    ListsView(screens: screens, open: { open($0, on: $listsPath) }) { profile }
+                }
+            }
             Tab("Search", systemImage: "magnifyingglass", role: .search) {
                 titles($searchPath) {
                     SearchView(screens: screens) { open($0, on: $searchPath) }
@@ -73,6 +83,7 @@ struct MainTabs: View {
                 switch link {
                 case .show(let id): ShowView(id: id, screens: screens)
                 case .movie(let id): MovieView(id: id, screens: screens)
+                case .list(let id): ListView(id: id, screens: screens) { open($0, on: path) }
                 }
             }
         }

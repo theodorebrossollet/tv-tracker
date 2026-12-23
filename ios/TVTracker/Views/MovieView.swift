@@ -8,6 +8,7 @@ struct MovieView: View {
     private let extras: ScreenStore<MovieExtrasResponse>
     @Environment(\.scenePhase) private var scenePhase
     @State private var showsStatus = false
+    @State private var showsLists = false
     @State private var confirmsWatchingAgain = false
 
     init(id: String, screens: Screens) {
@@ -31,6 +32,10 @@ struct MovieView: View {
         .background(Theme.background)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
+                Button("Add to list", systemImage: "text.badge.plus") { showsLists = true }
+                    .disabled(store.screen?.lists == nil)
+            }
+            ToolbarItem(placement: .topBarTrailing) {
                 Button("Status and more", systemImage: "ellipsis") { showsStatus = true }
                     .disabled(store.screen == nil)
             }
@@ -38,6 +43,13 @@ struct MovieView: View {
         .sheet(isPresented: $showsStatus) {
             FittedSheet(screens: screens) {
                 if let movie = store.screen { MovieStatusSheet(movie: movie, screens: screens) }
+            }
+        }
+        .sheet(isPresented: $showsLists) {
+            FittedSheet(screens: screens) {
+                ListPicker(
+                    title: TitleKey(kind: .movie, id: id), lists: store.screen?.lists ?? [],
+                    screens: screens)
             }
         }
         .task(id: scenePhase) {
@@ -187,26 +199,6 @@ struct MovieView: View {
             FactRow(label: "TMDB score", value: details.score.map { "\(Format.average($0)) out of 10" })
             FactRow(label: "Part of", value: details.collection)
         }
-    }
-}
-
-private struct PillButton: View {
-    let text: String
-    var isMain = false
-    let action: @MainActor () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            Text(text)
-                .lineLimit(1)
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(isMain ? Theme.onAccent : Theme.foreground)
-                .padding(.horizontal, 16)
-                .frame(minHeight: 44)
-                .background(isMain ? Theme.accent : Theme.surface, in: .capsule)
-                .contentShape(.capsule)
-        }
-        .buttonStyle(.plain)
     }
 }
 
