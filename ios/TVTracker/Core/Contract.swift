@@ -200,6 +200,37 @@ struct LibraryMoviesResponse: Decodable, Sendable {
     let archive: Archive
 }
 
+enum TitleKind: String, Decodable, Sendable {
+    case show, movie, other
+
+    init(from decoder: any Decoder) throws {
+        let value = try decoder.singleValueContainer().decode(String.self)
+        self = TitleKind(rawValue: value) ?? .other
+    }
+}
+
+struct SearchResult: Decodable, Sendable, Identifiable {
+    /// TMDB numbers shows and movies apart, so the two together say which.
+    struct Key: Hashable {
+        let kind: TitleKind
+        let id: String
+    }
+
+    let kind: TitleKind
+    let id: String
+    let title: String
+    let posterUrl: URL?
+    let year: String?
+    /// A `TrackStatus` or a `MovieStatus`; null when it isn't tracked.
+    var status: String?
+
+    var key: Key { Key(kind: kind, id: id) }
+}
+
+struct SearchResponse: Decodable, Sendable {
+    let results: [SearchResult]
+}
+
 struct ShowEpisode: Decodable, Sendable, Identifiable {
     let id: String
     let seasonNumber: Int

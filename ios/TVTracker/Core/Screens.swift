@@ -86,6 +86,7 @@ final class Screens {
     let me: ScreenStore<MeResponse>
     let libraryShows: ScreenStore<LibraryShowsResponse>
     let libraryMovies: ScreenStore<LibraryMoviesResponse>
+    let search: TitleSearch
     /// Shows opened since launch, so going back to one finds it as it was left.
     @ObservationIgnored private var shows: [String: ScreenStore<ShowResponse>] = [:]
     @ObservationIgnored private var watchOptions: [String: ScreenStore<WatchOptionsResponse>] = [:]
@@ -116,6 +117,7 @@ final class Screens {
         me = ScreenStore("me", session: session)
         libraryShows = ScreenStore("library", query: .type("shows"), session: session)
         libraryMovies = ScreenStore("library", query: .type("movies"), session: session)
+        search = TitleSearch(session: session)
     }
 
     var site: URL { session.site }
@@ -171,6 +173,39 @@ final class Screens {
         return isWatched(episode, of: showId) ? episode.rating : nil
     }
 
+    /// The status a search result has, or is about to have.
+    func status(of result: SearchResult) -> String? {
+        switch result.kind {
+        case .show:
+            switch changing[result.id] {
+            case .status(let status): status.rawValue
+            case .untrack: nil
+            default: result.status
+            }
+        case .movie:
+            switch changingMovies[result.id] {
+            case .status(let status): status.rawValue
+            case .untrack: nil
+            default: result.status
+            }
+        case .other: result.status
+        }
+    }
+
+    func isChanging(_ result: SearchResult) -> Bool {
+        result.kind == .movie ? changingMovies[result.id] != nil : changing[result.id] != nil
+    }
+
+    /// Puts a search result on the watchlist, or takes it off again.
+    func setWatchlist(_ result: SearchResult, _ listed: Bool) async {
+        search.offerWayBack(result)
+        switch result.kind {
+        case .show: _ = await change(result.id, listed ? .status(.watchlist) : .untrack)
+        case .movie: _ = await changeMovie(result.id, listed ? .status(.watchlist) : .untrack)
+        case .other: break
+        }
+    }
+
     func forgetUndo(_ episodeId: String) {
         if undoable == episodeId { undoable = nil }
     }
@@ -198,6 +233,7 @@ final class Screens {
             // Anything else is a sign-out, which has its own screen.
             guard let error = error as? APIError else { return }
             refusal = Refusal(message: error.message)
+            Task { await search.askAgain() }
         }
 
         // After a success, for what the answer doesn't carry, such as the order.
@@ -219,7 +255,9 @@ final class Screens {
         let page = show(showId)
         // Starting over goes back to the first season; the rest stay put.
         page.stay(on: change == .startOver ? nil : page.screen?.season.map { .season($0.seasonNumber) })
-        return await save(change.request(showId: showId), to: page, in: libraryShows)
+        let saved = await save(change.request(showId: showId), to: page, in: libraryShows)
+        if saved { search.settle(.show, showId, status: page.screen?.status?.rawValue) }
+        return saved
     }
 
     /// The same for a movie.
@@ -228,8 +266,10 @@ final class Screens {
         changingMovies[movieId] = change
         defer { changingMovies[movieId] = nil }
 
-        return await save(
-            change.request(movieId: movieId), to: movie(movieId), in: libraryMovies)
+        let page = movie(movieId)
+        let saved = await save(change.request(movieId: movieId), to: page, in: libraryMovies)
+        if saved { search.settle(.movie, movieId, status: page.screen?.status?.rawValue) }
+        return saved
     }
 
     private func save<Page, Library>(
@@ -243,9 +283,9 @@ final class Screens {
             guard let error = error as? APIError else { return false }
             refusal = Refusal(message: error.message)
             // It may have been saved and only the answer lost.
-            page.update { _ in }
-            Task { await page.load() }
+            outdate(page)
             reloadLists(library)
+            Task { await search.askAgain() }
             return false
         }
     }
@@ -274,7 +314,8 @@ final class Screens {
     ) async throws {
         let asked = page.updates
         let answer: Page = try await session.write(
-            request.method, request.path, query: page.query, body: request.body)
+            request.method, request.path, query: [page.query].compactMap { $0 },
+            body: request.body)
         // With another change since, this answer may predate it.
         if page.updates == asked {
             page.replace(with: answer)
@@ -301,6 +342,7 @@ final class Screens {
 
     private func settle(_ answer: EpisodeWatchedResponse) {
         watching.update { $0.settle(answer) }
+        search.settle(.show, answer.showId, status: answer.show?.status.rawValue)
         if let show = shows[answer.showId] {
             show.update { $0.settle(answer) }
         } else {
