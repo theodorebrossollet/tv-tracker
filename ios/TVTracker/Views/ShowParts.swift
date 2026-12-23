@@ -17,14 +17,9 @@ struct WatchPart: View {
                         .font(.sectionTitle)
                         .accessibilityAddTraits(.isHeader)
                     Spacer(minLength: 0)
-                    Picker("Country", selection: country(selected)) {
-                        ForEach(options.countries) { Text($0.name).tag($0.code) }
-                    }
-                    .pickerStyle(.menu)
-                    .tint(Theme.muted)
+                    countryMenu(options, selected)
                 }
-                .padding(.leading, 16)
-                .padding(.trailing, 4)
+                .padding(.horizontal, 16)
 
                 if picked == nil || picked == selected.code {
                     offers(selected, options.homeUnavailable)
@@ -42,6 +37,32 @@ struct WatchPart: View {
 
             if !options.elsewhere.isEmpty { elsewhere(options.elsewhere) }
         }
+    }
+
+    /// A menu with a label of its own: in a list, a bare picker also shows its
+    /// title and spreads over the row.
+    private func countryMenu(
+        _ options: WatchOptionsResponse, _ selected: WatchOptionsResponse.Offers
+    ) -> some View {
+        let code = picked ?? selected.code
+        let name = options.countries.first { $0.code == code }?.name ?? selected.name
+
+        return Menu {
+            Picker("Country", selection: country(selected)) {
+                ForEach(options.countries) { Text($0.name).tag($0.code) }
+            }
+        } label: {
+            HStack(spacing: 5) {
+                Text(name).lineLimit(1)
+                Image(systemName: "chevron.up.chevron.down").font(.caption.weight(.semibold))
+            }
+            .font(.subheadline.weight(.medium))
+            .foregroundStyle(Theme.muted)
+            .frame(minHeight: 44)
+            .contentShape(.rect)
+        }
+        .accessibilityLabel("Country")
+        .accessibilityValue(name)
     }
 
     private func country(_ selected: WatchOptionsResponse.Offers) -> Binding<String> {
@@ -166,6 +187,7 @@ private struct WebButton: View {
 struct AboutPart: View {
     let show: ShowResponse
     let store: ScreenStore<ShowAboutResponse>
+    let site: URL
 
     var body: some View {
         if let overview = show.overview {
@@ -178,7 +200,7 @@ struct AboutPart: View {
 
         Part(store: store) { about in
             if !about.trailers.isEmpty {
-                TrailerCard(trailers: about.trailers, artwork: show.backdropUrl)
+                TrailerCard(trailers: about.trailers, artwork: show.backdropUrl, site: site)
             }
         }
 
@@ -189,43 +211,37 @@ struct AboutPart: View {
     }
 }
 
-/// Opens the trailer on YouTube. It shows the title's own artwork, so YouTube
-/// hears nothing before the tap, as on the web.
+/// Plays the trailer in place. Until the tap it shows the title's own artwork, so
+/// YouTube hears nothing before it, as on the web.
 private struct TrailerCard: View {
     let trailers: [Trailer]
     let artwork: URL?
+    let site: URL
     @State private var picked: String?
-    @Environment(\.openURL) private var openURL
+    @State private var isPlaying = false
 
     var body: some View {
         let trailer = trailers.first { $0.id == picked } ?? trailers[0]
 
         VStack(alignment: .leading, spacing: 4) {
-            Button {
-                if let url = trailer.url { openURL(url) }
-            } label: {
-                Artwork(url: artwork)
-                    .frame(height: 180)
-                    .overlay { Theme.background.opacity(0.35) }
-                    .overlay {
-                        Image(systemName: "play.fill")
-                            .font(.title2)
-                            .foregroundStyle(Theme.onAccent)
-                            .frame(width: 60, height: 60)
-                            .background(Theme.accent, in: .circle)
-                    }
-                    .overlay(alignment: .bottom) {
-                        Text(trailer.name)
-                            .font(.footnote.weight(.medium))
-                            .lineLimit(1)
-                            .padding(10)
-                    }
-                    .clipShape(.rect(cornerRadius: 16))
-                    .contentShape(.rect)
+            Group {
+                if isPlaying {
+                    TrailerPlayer(trailer: trailer, site: site)
+                        // Nothing keeps talking under another page.
+                        .onDisappear { isPlaying = false }
+                } else {
+                    poster(trailer)
+                }
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Play trailer on YouTube: \(trailer.name)")
+            .aspectRatio(16 / 9, contentMode: .fit)
+            .clipShape(.rect(cornerRadius: 16))
             .padding(.horizontal, 16)
+
+            if isPlaying {
+                // Some videos may only be played on YouTube itself.
+                WebButton(text: "Open in YouTube", url: trailer.url)
+                    .padding(.horizontal, 16)
+            }
 
             if trailers.count > 1 {
                 ScrollView(.horizontal) {
@@ -233,6 +249,7 @@ private struct TrailerCard: View {
                         ForEach(trailers) { choice in
                             Chip(text: choice.label, selected: choice.id == trailer.id) {
                                 picked = choice.id
+                                isPlaying = false
                             }
                         }
                     }
@@ -242,6 +259,31 @@ private struct TrailerCard: View {
             }
         }
         .padding(.vertical, 8)
+    }
+
+    private func poster(_ trailer: Trailer) -> some View {
+        Button {
+            isPlaying = true
+        } label: {
+            Artwork(url: artwork)
+                .overlay { Theme.background.opacity(0.35) }
+                .overlay {
+                    Image(systemName: "play.fill")
+                        .font(.title2)
+                        .foregroundStyle(Theme.onAccent)
+                        .frame(width: 60, height: 60)
+                        .background(Theme.accent, in: .circle)
+                }
+                .overlay(alignment: .bottom) {
+                    Text(trailer.name)
+                        .font(.footnote.weight(.medium))
+                        .lineLimit(1)
+                        .padding(10)
+                }
+                .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Play trailer: \(trailer.name)")
     }
 }
 

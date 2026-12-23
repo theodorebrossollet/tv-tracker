@@ -71,6 +71,8 @@ final class Screens {
         me = ScreenStore("me", session: session)
     }
 
+    var site: URL { session.site }
+
     func show(_ id: String) -> ScreenStore<ShowResponse> {
         if let store = shows[id] { return store }
         let store = ScreenStore<ShowResponse>(Self.path(id), session: session)

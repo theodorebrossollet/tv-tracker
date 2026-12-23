@@ -28,6 +28,9 @@ final class Session {
         token = tokens.read()
     }
 
+    /// The website this app belongs to.
+    var site: URL { client.baseURL }
+
     func signIn(nickname: String, password: String) async throws {
         let response = try await client.login(nickname: nickname, password: password)
         cache.clear()
