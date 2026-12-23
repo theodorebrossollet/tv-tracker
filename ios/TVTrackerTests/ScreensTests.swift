@@ -476,6 +476,91 @@ extension ServerTests {
             #expect(gone.status == nil && gone.watchedAt == nil && gone.rating == nil)
         }
 
+        // MARK: The Library
+
+        private func serveLibrary() throws {
+            let shows = try fixture("library-shows")
+            let movies = try fixture("library-movies")
+            let show = try fixture("show")
+            let movie = try fixture("movie")
+            let watching = try fixture("watching")
+            let marked = answer(watched: true)
+            FakeServer.answer = { request in
+                let url = request.url!.absoluteString
+                if url.hasSuffix("?type=shows") { return (200, shows) }
+                if url.hasSuffix("?type=movies") { return (200, movies) }
+                if url.contains("/episodes/") { return (200, marked) }
+                if url.contains("/movies/") { return (200, movie) }
+                return (200, url.hasSuffix("/watching") ? watching : show)
+            }
+        }
+
+        /// Waits for a change to ask for that half again. Loading it here would ask
+        /// whether or not the change does.
+        private func library(_ type: String) async {
+            for _ in 0..<100 where !asked.contains("GET library?type=\(type)") {
+                try? await Task.sleep(for: .milliseconds(10))
+            }
+        }
+
+        /// They share an address, so each needs a saved copy of its own.
+        @Test func eachHalfKeepsItsOwnCopy() async throws {
+            try serveLibrary()
+            await screens.libraryShows.load()
+            await screens.libraryMovies.load()
+            #expect(asked == ["GET library?type=shows", "GET library?type=movies"])
+
+            let later = Screens(session: session)
+            FakeServer.requests = []
+            await later.libraryShows.loadIfOld()
+            await later.libraryMovies.loadIfOld()
+            #expect(later.libraryShows.screen?.watchlist.ready.first?.id == "300")
+            #expect(later.libraryMovies.screen?.watchlist.released.first?.id == "11")
+            #expect(asked.isEmpty)
+        }
+
+        @Test func aChangeUpdatesItsHalfOfAnOpenedLibrary() async throws {
+            try serveLibrary()
+            await screens.libraryShows.load()
+            await screens.libraryMovies.load()
+
+            FakeServer.requests = []
+            _ = await screens.change("100", .status(.stopped))
+            await library("shows")
+            #expect(asked.contains("GET library?type=shows"))
+            #expect(!asked.contains("GET library?type=movies"))
+
+            FakeServer.requests = []
+            _ = await screens.changeMovie("603", .status(.watchlist))
+            await library("movies")
+            #expect(asked.contains("GET library?type=movies"))
+            #expect(!asked.contains("GET library?type=shows"))
+        }
+
+        @Test func markingUpdatesAnOpenedLibrary() async throws {
+            try serveLibrary()
+            await screens.libraryShows.load()
+            FakeServer.requests = []
+
+            await screens.mark("100-s2e2", watched: true)
+            await library("shows")
+            #expect(asked.contains("GET library?type=shows"))
+        }
+
+        @Test func aLibraryNotOpenedYetIsFetchedWhenItIs() async throws {
+            try serveLibrary()
+            await screens.libraryShows.load()
+
+            let later = Screens(session: session)
+            FakeServer.requests = []
+            _ = await later.change("100", .status(.stopped))
+            await later.watching.load()
+            #expect(!asked.contains { $0.hasPrefix("GET library") })
+
+            await later.libraryShows.loadIfOld()
+            #expect(asked.last == "GET library?type=shows")
+        }
+
         @Test func unmarkingTakesTheRatingAndTheSeasonsCount() throws {
             var show: ShowResponse = try APIClient.decode(fixture("show"))
             show.settle(

@@ -146,6 +146,9 @@ Choices made while drawing, to confirm on a phone:
   "Open in YouTube" stays beside it, because some videos only play there.
 - **"Unmark all" on a season asks first**, unlike the web: it deletes that
   season's ratings and dates, and a thumb slips more easily than a mouse.
+- **The Library opens as posters**, where the web starts with rows, and the
+  phone keeps its own choice. A long section shows 30 titles and "Show more". A
+  status is changed from the title's page, not from its row.
 - **Smaller-looking controls keep a 44pt touch area** around them (chips,
   episode checks, the avatar).
 

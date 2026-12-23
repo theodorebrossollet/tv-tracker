@@ -145,6 +145,61 @@ struct WatchingResponse: Decodable, Sendable {
     let upcomingMovies: [UpcomingMovie]
 }
 
+struct LibraryShow: Decodable, Sendable {
+    let id: String
+    let name: String
+    let posterUrl: URL?
+    let airedCount: Int
+    let watchedCount: Int
+    /// 1 to 10; null when no episode is rated.
+    let ratingAverage: Double?
+}
+
+struct LibraryMovie: Decodable, Sendable {
+    let id: String
+    let title: String
+    let posterUrl: URL?
+    let releaseDate: Date?
+    /// Minutes.
+    let runtime: Int?
+    /// A moment.
+    let watchedAt: Date?
+    /// 1 to 10.
+    let rating: Int?
+}
+
+struct LibraryShowsResponse: Decodable, Sendable {
+    struct Watchlist: Decodable, Sendable {
+        let ready: [LibraryShow]
+        let notOutYet: [LibraryShow]
+        let paused: [LibraryShow]
+    }
+
+    struct Archive: Decodable, Sendable {
+        let caughtUp: [LibraryShow]
+        let finished: [LibraryShow]
+        let stopped: [LibraryShow]
+    }
+
+    let watchlist: Watchlist
+    let archive: Archive
+}
+
+struct LibraryMoviesResponse: Decodable, Sendable {
+    struct Watchlist: Decodable, Sendable {
+        let released: [LibraryMovie]
+        let notReleasedYet: [LibraryMovie]
+    }
+
+    struct Archive: Decodable, Sendable {
+        let watched: [LibraryMovie]
+        let notInterested: [LibraryMovie]
+    }
+
+    let watchlist: Watchlist
+    let archive: Archive
+}
+
 struct ShowEpisode: Decodable, Sendable, Identifiable {
     let id: String
     let seasonNumber: Int

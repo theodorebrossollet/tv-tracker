@@ -1,5 +1,21 @@
 import SwiftUI
 
+/// A main screen's name, with the avatar beside it.
+struct ScreenHeader<Profile: View>: View {
+    let title: String
+    @ViewBuilder let profile: Profile
+
+    var body: some View {
+        HStack {
+            Text(title)
+                .font(.screenTitle)
+                .accessibilityAddTraits(.isHeader)
+            Spacer()
+            profile
+        }
+    }
+}
+
 /// A picture filling the space it is given, or a quiet block without one.
 struct Artwork: View {
     let url: URL?
@@ -240,6 +256,51 @@ struct MoreButton: View {
             }
             .buttonStyle(.plain)
         }
+    }
+}
+
+/// Underlined tabs, for the parts of one screen.
+struct TabRow<Choice>: View
+where
+    Choice: Hashable & Identifiable & CaseIterable & RawRepresentable<String>,
+    Choice.AllCases: RandomAccessCollection
+{
+    @Binding var selected: Choice
+    var count: (Choice) -> Int? = { _ in nil }
+
+    var body: some View {
+        HStack(spacing: 22) {
+            ForEach(Choice.allCases) { choice in
+                Button {
+                    selected = choice
+                } label: {
+                    HStack(spacing: 5) {
+                        Text(choice.rawValue)
+                            .foregroundStyle(choice == selected ? Theme.foreground : Theme.muted)
+                        if let count = count(choice) {
+                            Text("\(count)")
+                                .fontWeight(.medium)
+                                .monospacedDigit()
+                                .foregroundStyle(Theme.faint)
+                        }
+                    }
+                    .font(.subheadline.weight(.semibold))
+                    .frame(minHeight: 44)
+                    .overlay(alignment: .bottom) {
+                        if choice == selected {
+                            Rectangle().fill(Theme.accent).frame(height: 2)
+                        }
+                    }
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(choice == selected ? .isSelected : [])
+            }
+            Spacer(minLength: 0)
+        }
+        .overlay(alignment: .bottom) { Rectangle().fill(Theme.border).frame(height: 1) }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 8)
     }
 }
 

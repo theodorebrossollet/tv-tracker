@@ -109,13 +109,7 @@ struct WatchingView<Profile: View>: View {
     }
 
     private var header: some View {
-        HStack {
-            Text("Watching")
-                .font(.screenTitle)
-                .accessibilityAddTraits(.isHeader)
-            Spacer()
-            profile
-        }
+        ScreenHeader(title: "Watching") { profile }
     }
 
     /// Whether "Tomorrow" and the like still hold. A copy from another day, or a

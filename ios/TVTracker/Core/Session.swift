@@ -48,15 +48,14 @@ final class Session {
         Task { [client] in try? await client.logout(token: old) }
     }
 
-    /// Fetches a screen and keeps a copy of it. Another season or country is
-    /// something looked at in passing, so with a `query` no copy is kept.
+    /// Fetches a screen, and keeps a copy of it when `copy` names one.
     func load<Screen: Decodable & Sendable>(
-        _ path: String, query: URLQueryItem? = nil
+        _ path: String, query: URLQueryItem? = nil, copy: String? = nil
     ) async throws -> Screen {
         let (screen, data): (Screen, Data) = try await signedIn { [client] token in
             try await client.get(path, query: query, token: token)
         }
-        if query == nil { cache.write(data, for: path) }
+        if let copy { cache.write(data, for: copy) }
         return screen
     }
 
