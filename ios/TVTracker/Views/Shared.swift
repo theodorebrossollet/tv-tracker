@@ -16,6 +16,26 @@ struct ScreenHeader<Profile: View>: View {
     }
 }
 
+/// A round button beside the avatar.
+struct HeaderButton: View {
+    let label: String
+    let symbol: String
+    let action: @MainActor () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.subheadline.weight(.bold))
+                .frame(width: 36, height: 36)
+                .background(Theme.surface, in: .circle)
+                .frame(width: 44, height: 44)
+                .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+    }
+}
+
 /// A picture filling the space it is given, or a quiet block without one.
 struct Artwork: View {
     let url: URL?

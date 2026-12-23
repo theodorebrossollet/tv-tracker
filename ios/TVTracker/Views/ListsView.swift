@@ -16,18 +16,7 @@ struct ListsView<Profile: View>: View {
             VStack(alignment: .leading, spacing: 16) {
                 ScreenHeader(title: "Lists") {
                     HStack(spacing: 2) {
-                        Button {
-                            isMakingList = true
-                        } label: {
-                            Image(systemName: "plus")
-                                .font(.subheadline.weight(.bold))
-                                .frame(width: 36, height: 36)
-                                .background(Theme.surface, in: .circle)
-                                .frame(width: 44, height: 44)
-                                .contentShape(.rect)
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("New list")
+                        HeaderButton(label: "New list", symbol: "plus") { isMakingList = true }
                         profile
                     }
                 }

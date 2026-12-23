@@ -94,6 +94,7 @@ final class Screens {
     let libraryMovies: ScreenStore<LibraryMoviesResponse>
     let lists: ScreenStore<ListsResponse>
     let search: TitleSearch
+    let deck: Deck
     /// Shows opened since launch, so going back to one finds it as it was left.
     @ObservationIgnored private var shows: [String: ScreenStore<ShowResponse>] = [:]
     @ObservationIgnored private var watchOptions: [String: ScreenStore<WatchOptionsResponse>] = [:]
@@ -101,6 +102,7 @@ final class Screens {
     @ObservationIgnored private var movies: [String: ScreenStore<MovieResponse>] = [:]
     @ObservationIgnored private var movieExtras: [String: ScreenStore<MovieExtrasResponse>] = [:]
     @ObservationIgnored private var openedLists: [String: ScreenStore<ListResponse>] = [:]
+    @ObservationIgnored private var cardDetails: [TitleKey: ScreenStore<CardDetailsResponse>] = [:]
 
     /// Episodes whose change is on its way, and what each will be. Views draw it
     /// over the store's copy, and it is gone once the server has answered, so a
@@ -114,6 +116,8 @@ final class Screens {
     private(set) var listing: [ListSpot: Bool] = [:]
     /// Ticks on their way, by list item, and what each will be.
     private(set) var ticking: [String: Bool] = [:]
+    /// The Discover card whose choice is on its way.
+    private(set) var choosing: TitleKey?
     /// Why the last change wasn't saved, until it has been read.
     var refusal: Refusal?
     /// A sheet covers the alert that says `refusal`, so it says it itself.
@@ -131,6 +135,7 @@ final class Screens {
         libraryMovies = ScreenStore("library", query: .type("movies"), session: session)
         lists = ScreenStore("lists", session: session)
         search = TitleSearch(session: session)
+        deck = Deck(session: session)
     }
 
     var site: URL { session.site }
@@ -177,6 +182,15 @@ final class Screens {
         if let store = openedLists[id] { return store }
         let store = ScreenStore<ListResponse>("lists/\(id)", session: session)
         openedLists[id] = store
+        return store
+    }
+
+    /// A Discover card's runtime and services.
+    func details(of card: DeckCard) -> ScreenStore<CardDetailsResponse> {
+        if let store = cardDetails[card.key] { return store }
+        let store = ScreenStore<CardDetailsResponse>(
+            "discover/\(card.kind.rawValue)/\(card.id)", session: session)
+        cardDetails[card.key] = store
         return store
     }
 
@@ -267,6 +281,7 @@ final class Screens {
             refusal = Refusal(message: error.message)
             Task { await search.askAgain() }
         }
+        deck.outdate()
 
         // After a success, for what the answer doesn't carry, such as the order.
         // After a failure, because the change may have been saved and only the
@@ -290,7 +305,7 @@ final class Screens {
         let saved = await save(
             change.request(showId: showId), to: page, of: TitleKey(kind: .show, id: showId),
             in: libraryShows)
-        if saved { search.settle(.show, showId, status: page.screen?.status?.rawValue) }
+        if saved { settle(.show, showId, status: page.screen?.status?.rawValue) }
         return saved
     }
 
@@ -304,7 +319,7 @@ final class Screens {
         let saved = await save(
             change.request(movieId: movieId), to: page, of: TitleKey(kind: .movie, id: movieId),
             in: libraryMovies)
-        if saved { search.settle(.movie, movieId, status: page.screen?.status?.rawValue) }
+        if saved { settle(.movie, movieId, status: page.screen?.status?.rawValue) }
         return saved
     }
 
@@ -416,6 +431,8 @@ final class Screens {
         lists.update { $0.settle(list) }
         outdate(lists)
         updateMemberships { title, lists in lists.settle(list, for: title) }
+        // A title on a list isn't suggested.
+        deck.outdate()
     }
 
     /// Changes the lists offered on every title's page opened so far.
@@ -445,6 +462,47 @@ final class Screens {
     /// A list shows its titles' status and rating.
     private func outdateLists(holding title: TitleKey) {
         for list in openedLists.values where list.screen?.itemId(of: title) != nil { outdate(list) }
+    }
+
+    // MARK: Discover
+
+    /// Acts on a card, and says whether the deck moved on. A second choice while
+    /// one is on its way is ignored.
+    func choose(_ choice: DeckChoice, _ card: DeckCard) async -> Bool {
+        guard choosing == nil else { return false }
+        choosing = card.key
+        defer { choosing = nil }
+
+        // An own title is on the watchlist already, and stays there: yes is for
+        // tonight, no is for another day.
+        let isOwn = card.because == nil
+        switch choice {
+        case .yes where isOwn:
+            deck.tonight = card
+            return false
+        case .no where isOwn: break
+        case .no: guard await dismiss(card) else { return false }
+        case .yes where card.kind == .movie:
+            guard await changeMovie(card.id, .status(.watchlist)) else { return false }
+        case .yes: guard await change(card.id, .status(.watchlist)) else { return false }
+        case .watched: guard await changeMovie(card.id, .status(.watched)) else { return false }
+        }
+        deck.pass(card)
+        Task { await deck.topUp() }
+        return true
+    }
+
+    private func dismiss(_ card: DeckCard) async -> Bool {
+        refusal = nil
+        do {
+            let _: DismissedResponse = try await session.write(
+                "PUT", "discover/\(card.kind.rawValue)/\(card.id)/dismissed")
+            deck.outdate()
+            return true
+        } catch {
+            refuse(error)
+            return false
+        }
     }
 
     // MARK: Sending
@@ -488,6 +546,7 @@ final class Screens {
         Task { await watching.load() }
         outdate(library)
         outdateLists(holding: title)
+        deck.outdate()
     }
 
     /// Fetches a screen again if it has been opened, so going back to it shows
@@ -497,9 +556,15 @@ final class Screens {
         if store.screen != nil { Task { await store.load() } }
     }
 
+    /// A title's status, for the screens that keep their own copy of it.
+    private func settle(_ kind: TitleKind, _ id: String, status: String?) {
+        search.settle(kind, id, status: status)
+        deck.settle(TitleKey(kind: kind, id: id), status: status)
+    }
+
     private func settle(_ answer: EpisodeWatchedResponse) {
         watching.update { $0.settle(answer) }
-        search.settle(.show, answer.showId, status: answer.show?.status.rawValue)
+        settle(.show, answer.showId, status: answer.show?.status.rawValue)
         if let show = shows[answer.showId] {
             show.update { $0.settle(answer) }
         } else {

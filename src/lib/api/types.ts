@@ -504,6 +504,15 @@ export interface CardDetailsResponse {
   services: string[];
 }
 
+/**
+ * `PUT /api/v1/discover/:kind/:id/dismissed`. The deck itself isn't in the
+ * answer: dealing one asks TMDB about every highly rated title.
+ */
+export interface DismissedResponse {
+  kind: TitleKind;
+  id: string;
+}
+
 export interface ListSummary {
   id: string;
   name: string;

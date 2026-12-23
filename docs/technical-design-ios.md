@@ -171,7 +171,11 @@ on offer. A movie's writes (`PUT`/`DELETE` on `/api/v1/movies/:id/status` and
 A list's (`POST /api/v1/lists`, `PUT /api/v1/lists/:id`, `POST
 /api/v1/lists/:id/items`, `DELETE /api/v1/lists/:id/items/:itemId` and
 `PUT`/`DELETE` on `.../items/:itemId/ticked`) answer with that whole list, and
-`DELETE /api/v1/lists/:id` with the lists that are left.
+`DELETE /api/v1/lists/:id` with the lists that are left. Discover adds one write,
+`PUT /api/v1/discover/:kind/:id/dismissed`, which answers with the title alone:
+dealing a deck is slow, so the app takes the card off its own copy and asks for
+another deck only when few are left. The other two choices are ordinary status
+writes.
 
 Rules carried over:
 
@@ -357,7 +361,8 @@ better mistake.
   screen: `marking` holds a change only while its request runs, and an answer
   asked for before the change is dropped and asked for again.
 - **Caching**: the last good response per screen is kept on disk and shown on
-  launch while a fresh one loads. Reads only, never queued writes.
+  launch while a fresh one loads. Reads only, never queued writes. Search and
+  the Discover deck keep none: a saved deck would deal cards already passed over.
 - **Design**: Marquee tokens in `Views/Theme.swift`, by hand from
   `src/app/globals.css` (a dozen colours; a web test checks the two agree), Inter Tight bundled (OFL) for titles,
   SF Pro for body text, SF Symbols for icons. The tab bar is the system one, with
@@ -438,8 +443,8 @@ here should live only in a conversation.
   begun**, one pull request each: marking episodes (done: `lib/api/episodes.ts`,
   `Core/Screens.swift`); the rest of the show page and the movie page (done);
   Library (done: `Core/Library.swift`); Search (done: `Core/TitleSearch.swift`);
-  Lists (done: `lib/api/lists.ts`, `Core/Lists.swift`); Discover; profile and
-  settings.
+  Lists (done: `lib/api/lists.ts`, `Core/Lists.swift`); Discover (done:
+  `Core/Deck.swift`); profile and settings.
 - **Read first**: `AGENTS.md`, `docs/scope-ios.md`, this doc, then the design canvas.
   The canvas is private: ask the owner for the link or for exported screens.
   Artwork, titles and numbers on it are placeholders.

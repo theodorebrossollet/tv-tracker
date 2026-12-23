@@ -16,6 +16,7 @@ struct MainTabs: View {
     @State private var screens: Screens
     @State private var watchingPath: [TitleLink] = []
     @State private var libraryPath: [TitleLink] = []
+    @State private var discoverPath: [TitleLink] = []
     @State private var listsPath: [TitleLink] = []
     @State private var searchPath: [TitleLink] = []
     @Environment(\.scenePhase) private var scenePhase
@@ -37,7 +38,11 @@ struct MainTabs: View {
                     LibraryView(screens: screens, open: { open($0, on: $libraryPath) }) { profile }
                 }
             }
-            Tab("Discover", systemImage: "sparkles") { NotBuiltYet(name: "Discover") }
+            Tab("Discover", systemImage: "sparkles") {
+                titles($discoverPath) {
+                    DiscoverView(screens: screens, open: { open($0, on: $discoverPath) }) { profile }
+                }
+            }
             Tab("Lists", systemImage: "list.bullet") {
                 titles($listsPath) {
                     ListsView(screens: screens, open: { open($0, on: $listsPath) }) { profile }
@@ -93,21 +98,6 @@ struct MainTabs: View {
         // Every visit starts at the season being watched.
         if case .show(let id) = link { screens.show(id).forgetQuery() }
         path.wrappedValue.append(link)
-    }
-}
-
-/// Stands in for a screen phase 4 brings.
-private struct NotBuiltYet: View {
-    let name: String
-
-    var body: some View {
-        ContentUnavailableView(
-            name,
-            systemImage: "hammer",
-            description: Text("Not built yet. Use the website for now.")
-        )
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Theme.background)
     }
 }
 
