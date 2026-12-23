@@ -1,42 +1,45 @@
 import SwiftUI
 
 /// Where a title can be watched, one country at a time.
-struct WatchPart: View {
-    let store: ScreenStore<WatchOptionsResponse>
+struct WatchPart<Screen: Decodable & Sendable>: View {
+    let options: WatchOptionsResponse
+    /// What `options` came in, to ask it for another country.
+    let store: ScreenStore<Screen>
+    /// Room above the title, on a page where something comes before it.
+    var topPadding: CGFloat = 0
     /// As many countries as are shown, and added, at a time.
-    private static let pageSize = 10
+    private static var pageSize: Int { 10 }
     @State private var elsewhereLimit = Self.pageSize
     /// The country last asked for, which may not be here yet.
     @State private var picked: String?
 
     var body: some View {
-        Part(store: store) { options in
-            if let selected = options.selected {
-                HStack {
-                    Text("Where to watch")
-                        .font(.sectionTitle)
-                        .accessibilityAddTraits(.isHeader)
-                    Spacer(minLength: 0)
-                    countryMenu(options, selected)
-                }
-                .padding(.horizontal, 16)
-
-                if picked == nil || picked == selected.code {
-                    offers(selected, options.homeUnavailable)
-                } else if let failure = store.failure {
-                    PartFailure(failure: failure) { await store.load() }
-                } else {
-                    PartLoading()
-                }
-            } else {
-                EmptyNote(
-                    title: "Not available",
-                    detail: "No streaming, rental or purchase option is listed for it."
-                )
+        if let selected = options.selected {
+            HStack {
+                Text("Where to watch")
+                    .font(.sectionTitle)
+                    .accessibilityAddTraits(.isHeader)
+                Spacer(minLength: 0)
+                countryMenu(options, selected)
             }
+            .padding(.horizontal, 16)
+            .padding(.top, topPadding)
 
-            if !options.elsewhere.isEmpty { elsewhere(options.elsewhere) }
+            if picked == nil || picked == selected.code {
+                offers(selected, options.homeUnavailable)
+            } else if let failure = store.failure {
+                PartFailure(failure: failure) { await store.load() }
+            } else {
+                PartLoading()
+            }
+        } else {
+            EmptyNote(
+                title: "Not available",
+                detail: "No streaming, rental or purchase option is listed for it."
+            )
         }
+
+        if !options.elsewhere.isEmpty { elsewhere(options.elsewhere) }
     }
 
     /// A menu with a label of its own: in a list, a bare picker also shows its
@@ -213,7 +216,7 @@ struct AboutPart: View {
 
 /// Plays the trailer in place. Until the tap it shows the title's own artwork, so
 /// YouTube hears nothing before it, as on the web.
-private struct TrailerCard: View {
+struct TrailerCard: View {
     let trailers: [Trailer]
     let artwork: URL?
     let site: URL
@@ -288,7 +291,7 @@ private struct TrailerCard: View {
 }
 
 /// A name and its value. Nothing without a value.
-private struct FactRow: View {
+struct FactRow: View {
     let label: String
     let value: String?
 

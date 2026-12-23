@@ -18,6 +18,47 @@ struct Artwork: View {
     }
 }
 
+/// The top of a title's page: its artwork behind its name.
+struct TitleHeader<Details: View>: View {
+    let name: String
+    let metaLine: String?
+    let artwork: URL?
+    let topInset: CGFloat
+    @ViewBuilder let details: Details
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Spacer(minLength: 0)
+            Text(name)
+                .font(.hero)
+                .accessibilityAddTraits(.isHeader)
+            if let metaLine {
+                Text(metaLine)
+                    .font(.footnote)
+                    .foregroundStyle(Theme.foreground.opacity(0.85))
+            }
+            details
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, topInset + 12)
+        .frame(maxWidth: .infinity, minHeight: 280 + topInset, alignment: .leading)
+        .background {
+            Artwork(url: artwork)
+                .overlay {
+                    LinearGradient(
+                        stops: [
+                            .init(color: Theme.background.opacity(0.35), location: 0),
+                            .init(color: Theme.background.opacity(0.35), location: 0.45),
+                            .init(color: Theme.background, location: 1),
+                        ],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                }
+        }
+    }
+}
+
 struct ProgressTrack: View {
     /// 0 to 1.
     let value: Double

@@ -177,7 +177,7 @@ queries as the web. Rules:
   `tests/api-fixtures/`, which the Swift tests will decode too. Pick fields by
   hand in `lib/api/shape.ts`, never spread a row. Within `v1`, add fields; never rename or remove one.
 - A write calls the service, then `revalidateShowViews()`, then reads back what it
-  changed and returns that (`changedShow` does it for the show page). Use `PUT` or `DELETE` where sending it twice is harmless.
+  changed and returns that (`changedShow` and `changedMovie` do it for those pages). Use `PUT` or `DELETE` where sending it twice is harmless.
 - `Session.client` (`"web"` or `"ios"`) is a label. Nothing may depend on it.
 
 The iPhone app, in short: `ios/`, a client of that API and nothing else. Rules:

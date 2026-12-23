@@ -1,6 +1,19 @@
 import Foundation
 import Observation
 
+/// What a change asks of the server.
+struct ChangeRequest {
+    let method: String
+    let path: String
+    var body: Data?
+
+    init(_ method: String, _ path: String, body: [String: some Encodable] = [String: Int]()) {
+        self.method = method
+        self.path = path
+        self.body = body.isEmpty ? nil : try? JSONEncoder().encode(body)
+    }
+}
+
 /// Something changed from a show's page. The server answers each with the whole
 /// page as it now is.
 enum ShowChange: Equatable, Sendable {
@@ -12,21 +25,47 @@ enum ShowChange: Equatable, Sendable {
     /// Nil clears it.
     case rating(episodeId: String, Int?)
 
-    func request(showId: String) -> (method: String, path: String, body: Data?) {
+    func request(showId: String) -> ChangeRequest {
         let show = "shows/\(showId)"
         return switch self {
         case .status(let status):
-            ("PUT", "\(show)/status", try? JSONEncoder().encode(["status": status.rawValue]))
+            ChangeRequest("PUT", "\(show)/status", body: ["status": status.rawValue])
         case .untrack:
-            ("DELETE", "\(show)/status", nil)
+            ChangeRequest("DELETE", "\(show)/status")
         case .startOver:
-            ("POST", "\(show)/start-over", nil)
+            ChangeRequest("POST", "\(show)/start-over")
         case .season(let number, let watched):
-            (watched ? "PUT" : "DELETE", "\(show)/seasons/\(number)/watched", nil)
+            ChangeRequest(watched ? "PUT" : "DELETE", "\(show)/seasons/\(number)/watched")
         case .rating(let episodeId, let rating?):
-            ("PUT", "episodes/\(episodeId)/rating", try? JSONEncoder().encode(["rating": rating]))
+            ChangeRequest("PUT", "episodes/\(episodeId)/rating", body: ["rating": rating])
         case .rating(let episodeId, nil):
-            ("DELETE", "episodes/\(episodeId)/rating", nil)
+            ChangeRequest("DELETE", "episodes/\(episodeId)/rating")
+        }
+    }
+}
+
+/// The same for a movie.
+enum MovieChange: Equatable, Sendable {
+    case status(MovieStatus)
+    case untrack
+    /// Nil clears it.
+    case rating(Int?)
+    /// Keeps the last watch as a past one, and logs one for now.
+    case watchAgain
+
+    func request(movieId: String) -> ChangeRequest {
+        let movie = "movies/\(movieId)"
+        return switch self {
+        case .status(let status):
+            ChangeRequest("PUT", "\(movie)/status", body: ["status": status.rawValue])
+        case .untrack:
+            ChangeRequest("DELETE", "\(movie)/status")
+        case .rating(let rating?):
+            ChangeRequest("PUT", "\(movie)/rating", body: ["rating": rating])
+        case .rating(nil):
+            ChangeRequest("DELETE", "\(movie)/rating")
+        case .watchAgain:
+            ChangeRequest("POST", "\(movie)/watch-again")
         }
     }
 }
@@ -49,6 +88,8 @@ final class Screens {
     @ObservationIgnored private var shows: [String: ScreenStore<ShowResponse>] = [:]
     @ObservationIgnored private var watchOptions: [String: ScreenStore<WatchOptionsResponse>] = [:]
     @ObservationIgnored private var abouts: [String: ScreenStore<ShowAboutResponse>] = [:]
+    @ObservationIgnored private var movies: [String: ScreenStore<MovieResponse>] = [:]
+    @ObservationIgnored private var movieExtras: [String: ScreenStore<MovieExtrasResponse>] = [:]
 
     /// Episodes whose change is on its way, and what each will be. Views draw it
     /// over the store's copy, and it is gone once the server has answered, so a
@@ -56,6 +97,8 @@ final class Screens {
     private(set) var marking: [String: Bool] = [:]
     /// The same for the other changes, by show.
     private(set) var changing: [String: ShowChange] = [:]
+    /// And by movie: TMDB numbers the two apart, so they can share an id.
+    private(set) var changingMovies: [String: MovieChange] = [:]
     /// Why the last change wasn't saved, until it has been read.
     var refusal: Refusal?
     /// A sheet covers the alert that says `refusal`, so it says it itself.
@@ -93,6 +136,21 @@ final class Screens {
         if let store = abouts[id] { return store }
         let store = ScreenStore<ShowAboutResponse>("\(Self.path(id))/about", session: session)
         abouts[id] = store
+        return store
+    }
+
+    func movie(_ id: String) -> ScreenStore<MovieResponse> {
+        if let store = movies[id] { return store }
+        let store = ScreenStore<MovieResponse>("movies/\(id)", session: session)
+        movies[id] = store
+        return store
+    }
+
+    /// A movie's details, trailer and where to watch it.
+    func movieExtras(_ id: String) -> ScreenStore<MovieExtrasResponse> {
+        if let store = movieExtras[id] { return store }
+        let store = ScreenStore<MovieExtrasResponse>("movies/\(id)/extras", session: session)
+        movieExtras[id] = store
         return store
     }
 
@@ -151,18 +209,29 @@ final class Screens {
     func change(_ showId: String, _ change: ShowChange) async -> Bool {
         guard changing[showId] == nil else { return false }
         changing[showId] = change
-        refusal = nil
+        defer { changing[showId] = nil }
 
         let page = show(showId)
         // Starting over goes back to the first season; the rest stay put.
         page.stay(on: change == .startOver ? nil : page.screen?.season.map { .season($0.seasonNumber) })
-        let request = change.request(showId: showId)
+        return await save(change.request(showId: showId), to: page)
+    }
+
+    /// The same for a movie.
+    func changeMovie(_ movieId: String, _ change: MovieChange) async -> Bool {
+        guard changingMovies[movieId] == nil else { return false }
+        changingMovies[movieId] = change
+        defer { changingMovies[movieId] = nil }
+
+        return await save(change.request(movieId: movieId), to: movie(movieId))
+    }
+
+    private func save<Page>(_ request: ChangeRequest, to page: ScreenStore<Page>) async -> Bool {
+        refusal = nil
         do {
-            try await send(request.method, request.path, body: request.body, to: page)
-            changing[showId] = nil
+            try await send(request, to: page)
             return true
         } catch {
-            changing[showId] = nil
             guard let error = error as? APIError else { return false }
             refusal = Refusal(message: error.message)
             // It may have been saved and only the answer lost.
@@ -179,7 +248,7 @@ final class Screens {
         let page = show(showId)
         await Task {
             do {
-                try await send("POST", "\(Self.path(showId))/refresh", to: page)
+                try await send(ChangeRequest("POST", "\(Self.path(showId))/refresh"), to: page)
             } catch let error as APIError {
                 // The page itself may still be had, and says so when it isn't.
                 await page.load()
@@ -191,12 +260,10 @@ final class Screens {
     }
 
     /// Sends a change whose answer is the whole page.
-    private func send(
-        _ method: String, _ path: String, body: Data? = nil, to page: ScreenStore<ShowResponse>
-    ) async throws {
+    private func send<Page>(_ request: ChangeRequest, to page: ScreenStore<Page>) async throws {
         let asked = page.updates
-        let answer: ShowResponse = try await session.write(
-            method, path, query: page.query, body: body)
+        let answer: Page = try await session.write(
+            request.method, request.path, query: page.query, body: request.body)
         // With another change since, this answer may predate it.
         if page.updates == asked {
             page.replace(with: answer)
@@ -266,5 +333,27 @@ extension ShowResponse {
             airedCount = show.airedCount
             watchedCount = show.watchedCount
         }
+    }
+}
+
+extension MovieResponse {
+    /// As it will be once a change on its way has arrived.
+    func with(_ change: MovieChange?) -> MovieResponse {
+        var movie = self
+        switch change {
+        case .status(let status):
+            movie.status = status
+            movie.watchedAt = status == .watched ? .now : nil
+            movie.rating = nil
+        case .untrack:
+            movie.status = nil
+            movie.watchedAt = nil
+            movie.rating = nil
+        case .rating(let rating):
+            movie.rating = rating
+        case .watchAgain, nil:
+            break
+        }
+        return movie
     }
 }

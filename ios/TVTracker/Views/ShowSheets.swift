@@ -31,60 +31,27 @@ extension TrackStatus {
     }
 }
 
-/// How a status reads. Not always the stored one: a show with every episode
-/// watched is "Finished".
-private struct StatusText {
-    let label: String
-    let hint: String
-    let symbol: String
+extension StatusText {
+    fileprivate init(_ status: TrackStatus) {
+        self.init(label: status.label, hint: status.hint, symbol: status.symbol)
+    }
 
-    init(_ status: TrackStatus?, finished: Bool = false) {
-        if finished {
-            (label, hint, symbol) = ("Finished", "Every episode that is out is watched", "checkmark")
-        } else if let status {
-            (label, hint, symbol) = (status.label, status.hint, status.symbol)
+    /// Not always the stored one: a show with every episode watched is "Finished".
+    fileprivate init(show: ShowResponse) {
+        if show.status != nil && show.fullyWatched {
+            self.init(
+                label: "Finished", hint: "Every episode that is out is watched", symbol: "checkmark")
         } else {
-            (label, hint, symbol) = ("Not tracked", "Not in your library", "minus")
+            self = show.status.map { StatusText($0) } ?? .untracked
         }
     }
-}
 
-/// The show's status, which opens the sheet that changes it.
-struct StatusPill: View {
-    let show: ShowResponse
-    /// A change on its way, shown as if it had arrived.
-    let change: ShowChange?
-    let action: @MainActor () -> Void
-
-    var body: some View {
-        let text = text
-        HStack {
-            Button(action: action) {
-                HStack(spacing: 7) {
-                    Text(text.label)
-                    Image(systemName: "chevron.down").font(.caption.weight(.bold))
-                }
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(Theme.onAccent)
-                .padding(.horizontal, 16)
-                .frame(minHeight: 44)
-                .background(Theme.accent, in: .capsule)
-                .contentShape(.capsule)
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Status")
-            .accessibilityValue(text.label)
-            Spacer(minLength: 0)
-        }
-        .padding(.horizontal, 16)
-        .padding(.top, 8)
-    }
-
-    private var text: StatusText {
+    /// With a change on its way, as if it had arrived.
+    init(show: ShowResponse, change: ShowChange?) {
         switch change {
-        case .status(let status): StatusText(status)
-        case .untrack: StatusText(nil)
-        default: StatusText(show.status, finished: show.status != nil && show.fullyWatched)
+        case .status(let status): self.init(status)
+        case .untrack: self = .untracked
+        default: self.init(show: show)
         }
     }
 }
@@ -97,22 +64,14 @@ struct StatusSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("Track \(show.name) as")
-                .font(.sectionTitle)
-                .accessibilityAddTraits(.isHeader)
-                .padding(.horizontal, 8)
-                .padding(.bottom, 10)
-
-            StatusRow(
-                text: StatusText(show.status, finished: show.status != nil && show.fullyWatched),
-                isCurrent: true)
+            StatusHeader(name: show.name, current: StatusText(show: show))
 
             // A status this build has never heard of can't be sent back.
             ForEach(show.statusTargets.filter { $0 != .other }) { status in
                 choice(StatusText(status)) { set(.status(status)) }
             }
             if show.status != nil {
-                choice(StatusText(nil)) { set(.untrack) }
+                choice(.untracked) { set(.untrack) }
             }
             if show.canStartOver {
                 Rectangle().fill(Theme.border).frame(height: 1).padding(.vertical, 6)
@@ -120,10 +79,10 @@ struct StatusSheet: View {
             }
 
             if show.status == nil || show.status == .watchlist {
-                note("A show moves to Watching when you mark an episode watched.")
+                StatusNote("A show moves to Watching when you mark an episode watched.")
             }
             if show.resetHistory != nil {
-                note("Resetting a show's history is done on the website.")
+                StatusNote("Resetting a show's history is done on the website.")
             }
         }
         .disabled(screens.changing[show.id] != nil)
@@ -147,15 +106,7 @@ struct StatusSheet: View {
     }
 
     private func choice(_ text: StatusText, action: @escaping @MainActor () -> Void) -> some View {
-        RowButton(action: action) { StatusRow(text: text, isCurrent: false) }
-    }
-
-    private func note(_ text: String) -> some View {
-        Text(text)
-            .font(.caption)
-            .foregroundStyle(Theme.muted)
-            .padding(.horizontal, 10)
-            .padding(.top, 12)
+        StatusChoice(text: text, action: action)
     }
 }
 
@@ -167,44 +118,6 @@ extension StatusText {
     fileprivate static let startOver = StatusText(
         label: "Start over", hint: "Keep this run as a past run and begin again",
         symbol: "arrow.counterclockwise")
-
-    private init(label: String, hint: String, symbol: String) {
-        self.label = label
-        self.hint = hint
-        self.symbol = symbol
-    }
-}
-
-private struct StatusRow: View {
-    let text: StatusText
-    let isCurrent: Bool
-
-    var body: some View {
-        HStack(spacing: 12) {
-            Image(systemName: text.symbol)
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(isCurrent ? Theme.onAccent : Theme.foreground)
-                .frame(width: 34, height: 34)
-                .background(isCurrent ? Theme.accent : Theme.surface, in: .rect(cornerRadius: 11))
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(text.label).font(.subheadline.weight(.medium))
-                Text(text.hint)
-                    .font(.caption)
-                    .foregroundStyle(Theme.muted)
-            }
-            Spacer(minLength: 0)
-            if isCurrent {
-                Text("Now")
-                    .font(.caption)
-                    .foregroundStyle(Theme.muted)
-            }
-        }
-        .padding(.horizontal, 10)
-        .frame(minHeight: 58)
-        .background(isCurrent ? Theme.foreground.opacity(0.08) : Color.clear, in: .rect(cornerRadius: 16))
-        .accessibilityElement(children: .combine)
-    }
 }
 
 /// One episode: what happens in it, whether it is watched, and its rating.

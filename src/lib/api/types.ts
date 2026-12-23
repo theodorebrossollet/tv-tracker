@@ -377,7 +377,14 @@ export interface ShowAboutResponse {
   trailers: Trailer[];
 }
 
-/** `GET /api/v1/movies/:id` */
+/**
+ * `GET /api/v1/movies/:id`, and the answer to every write made from that page:
+ *
+ * - `PUT /api/v1/movies/:id/status` with `{ status }`, one of `statusTargets`,
+ *   and `DELETE` to stop tracking it
+ * - `PUT /api/v1/movies/:id/rating` with `{ rating }`, 1 to 10, and `DELETE`
+ * - `POST /api/v1/movies/:id/watch-again`, which logs another watch each time
+ */
 export interface MovieResponse {
   id: string;
   title: string;

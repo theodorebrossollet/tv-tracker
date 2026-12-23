@@ -52,6 +52,16 @@ enum TrackStatus: String, Decodable, Sendable {
     }
 }
 
+enum MovieStatus: String, Decodable, Sendable {
+    case watchlist, watched, other
+    case notInterested = "not_interested"
+
+    init(from decoder: any Decoder) throws {
+        let value = try decoder.singleValueContainer().decode(String.self)
+        self = MovieStatus(rawValue: value) ?? .other
+    }
+}
+
 struct NextEpisode: Decodable, Sendable {
     let id: String
     let seasonNumber: Int
@@ -153,6 +163,9 @@ struct ShowEpisode: Decodable, Sendable, Identifiable {
     var rating: Int?
 }
 
+/// What "Reset history" would delete. Resetting is done on the web.
+struct ResetHistory: Decodable, Sendable {}
+
 struct SeasonSummary: Decodable, Sendable, Identifiable {
     let seasonNumber: Int
     let airedCount: Int
@@ -193,9 +206,6 @@ struct ShowResponse: Decodable, Sendable, WatchProgress {
         /// "In 3 days", as of the day it was said.
         let countdown: String?
     }
-
-    /// What "Reset history" would delete. Resetting is done on the web.
-    struct ResetHistory: Decodable, Sendable {}
 
     let id: String
     let name: String
@@ -274,7 +284,7 @@ struct WatchOptionsResponse: Decodable, Sendable {
 }
 
 struct Trailer: Decodable, Sendable, Identifiable {
-    /// Null for a show's own.
+    /// Null for a movie's, and for a show's own.
     let seasonNumber: Int?
     let name: String
     let youtubeKey: String
@@ -303,6 +313,62 @@ struct Trailer: Decodable, Sendable, Identifiable {
 struct ShowAboutResponse: Decodable, Sendable {
     /// The show's own first, then by season. Often empty.
     let trailers: [Trailer]
+}
+
+/// A watch of a movie that was archived by "Watch again".
+struct PastWatch: Decodable, Sendable, Identifiable {
+    /// A moment.
+    let watchedAt: Date
+    let rating: Int?
+
+    var id: Date { watchedAt }
+}
+
+/// The movie page, and the answer to every change made from it. The API also
+/// sends the account's lists, which the app doesn't use yet.
+struct MovieResponse: Decodable, Sendable {
+    let id: String
+    let title: String
+    let backdropUrl: URL?
+    let posterUrl: URL?
+    let metaLine: String?
+    let overview: String?
+    /// Null when the movie isn't tracked.
+    var status: MovieStatus?
+    /// What `status` can be changed to by hand.
+    let statusTargets: [MovieStatus]
+    /// A moment.
+    var watchedAt: Date?
+    /// 1 to 10.
+    var rating: Int?
+    /// Newest first; null when they couldn't be read.
+    let pastWatches: [PastWatch]?
+    let resetHistory: ResetHistory?
+}
+
+/// What comes live from TMDB. Either half can be missing without the other.
+struct MovieExtrasResponse: Decodable, Sendable {
+    struct Details: Decodable, Sendable {
+        let tagline: String?
+        /// TMDB's, out of 10.
+        let score: Double?
+        /// The series of films it belongs to.
+        let collection: String?
+        let directors: [String]
+        /// The first ten, by billing.
+        let cast: [CastMember]
+        let trailer: Trailer?
+    }
+
+    let details: Details?
+    let watch: WatchOptionsResponse?
+}
+
+struct CastMember: Decodable, Sendable, Identifiable {
+    let id: Int
+    let name: String
+    let character: String?
+    let photoUrl: URL?
 }
 
 /// How things stand after marking or unmarking an episode.

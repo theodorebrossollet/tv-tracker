@@ -1,9 +1,15 @@
 import SwiftUI
 
+/// Where a tap on a title leads.
+enum TitleLink: Hashable {
+    case show(String)
+    case movie(String)
+}
+
 struct MainTabs: View {
     let session: Session
     @State private var screens: Screens
-    @State private var watchingPath: [ShowLink] = []
+    @State private var watchingPath: [TitleLink] = []
     @Environment(\.scenePhase) private var scenePhase
 
     init(session: Session) {
@@ -18,8 +24,11 @@ struct MainTabs: View {
                     WatchingView(screens: screens, open: open) {
                         ProfileMenu(nickname: screens.me.screen?.nickname, signOut: session.signOut)
                     }
-                    .navigationDestination(for: ShowLink.self) { link in
-                        ShowView(link: link, screens: screens)
+                    .navigationDestination(for: TitleLink.self) { link in
+                        switch link {
+                        case .show(let id): ShowView(id: id, screens: screens)
+                        case .movie(let id): MovieView(id: id, screens: screens)
+                        }
                     }
                 }
             }
@@ -51,9 +60,9 @@ struct MainTabs: View {
         }
     }
 
-    /// Every visit starts at the season being watched.
-    private func open(_ link: ShowLink) {
-        screens.show(link.id).forgetQuery()
+    private func open(_ link: TitleLink) {
+        // Every visit starts at the season being watched.
+        if case .show(let id) = link { screens.show(id).forgetQuery() }
         watchingPath.append(link)
     }
 }

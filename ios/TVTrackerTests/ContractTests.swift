@@ -75,6 +75,38 @@ struct ContractTests {
         #expect(about.trailers[0].playerPage.contains("https://www.youtube-nocookie.com/embed/abc?"))
     }
 
+    @Test func movie() throws {
+        let movie: MovieResponse = try APIClient.decode(fixture("movie"))
+        #expect(movie.title == "Low Tide")
+        #expect(movie.status == .watched)
+        #expect(movie.statusTargets == [.watchlist, .notInterested])
+        #expect(movie.rating == 9)
+        #expect(movie.pastWatches?.map(\.rating) == [nil, 7])
+        #expect(movie.resetHistory != nil)
+
+        let extras: MovieExtrasResponse = try APIClient.decode(fixture("movie-extras"))
+        #expect(extras.details?.directors == ["Ada Moreau"])
+        #expect(extras.details?.cast.map(\.character) == ["The Keeper", nil])
+        #expect(extras.details?.trailer?.youtubeKey == "abc")
+        #expect(extras.watch?.selected?.rent.map(\.name) == ["Rentals"])
+    }
+
+    /// One TMDB has nothing about, and that isn't tracked.
+    @Test func movieWithNothingKnown() throws {
+        let movie: MovieResponse = try APIClient.decode(
+            Data(
+                #"""
+                {"id":"1","title":"New","status":null,"statusTargets":["watchlist","later"],
+                 "pastWatches":null,"resetHistory":null}
+                """#.utf8))
+        #expect(movie.status == nil)
+        #expect(movie.statusTargets == [.watchlist, .other])
+
+        let extras: MovieExtrasResponse = try APIClient.decode(
+            Data(#"{"details":null,"watch":null}"#.utf8))
+        #expect(extras.details == nil && extras.watch == nil)
+    }
+
     /// A show with no episodes yet has no season and no dates.
     @Test func showWithNothingOut() throws {
         let show: ShowResponse = try APIClient.decode(
