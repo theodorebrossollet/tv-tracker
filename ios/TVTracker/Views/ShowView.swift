@@ -5,19 +5,15 @@ struct ShowLink: Hashable {
     let id: String
 }
 
-/// A show and the season being watched. Phase 4 brings the rest of the page.
-///
-/// It is here first to try, on a phone, whether swiping a row to mark it and
-/// swiping back can share a screen: both go left to right. Nothing can be saved
-/// until the API has writes, so a mark made here is only drawn, and says so.
+/// A show and the season being watched. The rest of the page is still to come.
 struct ShowView: View {
-    @State private var store: ScreenStore<ShowResponse>
-    /// Episodes flipped by the trial. Phase 4 replaces this with real writes.
-    @State private var flipped: Set<String> = []
+    let screens: Screens
+    let store: ScreenStore<ShowResponse>
     @Environment(\.scenePhase) private var scenePhase
 
-    init(link: ShowLink, session: Session) {
-        _store = State(initialValue: ScreenStore("shows/\(link.id)", session: session))
+    init(link: ShowLink, screens: Screens) {
+        self.screens = screens
+        store = screens.show(link.id)
     }
 
     var body: some View {
@@ -35,7 +31,6 @@ struct ShowView: View {
         .task(id: scenePhase) {
             if scenePhase == .active { await store.loadIfOld() }
         }
-        .onChange(of: store.loadedAt) { flipped = [] }
     }
 
     private func content(_ show: ShowResponse, topInset: CGFloat) -> some View {
@@ -45,11 +40,6 @@ struct ShowView: View {
 
                 if let season = show.season {
                     SectionTitle("Season \(season.seasonNumber)")
-                    Text("Try swiping an episode to the right. Ticks aren't saved yet.")
-                        .font(.footnote)
-                        .foregroundStyle(Theme.highlight)
-                        .padding(.horizontal, 16)
-                        .padding(.bottom, 8)
                     ForEach(season.episodes) { episode in
                         row(episode)
                     }
@@ -75,21 +65,22 @@ struct ShowView: View {
     }
 
     private func row(_ episode: ShowEpisode) -> some View {
-        let watched = episode.watched != flipped.contains(episode.id)
-        return EpisodeRow(episode: episode, watched: watched) { flip(episode) }
+        let watched = screens.isWatched(episode)
+        let flip: @MainActor () -> Void = {
+            Task { await screens.mark(episode.id, watched: !watched) }
+        }
+        return EpisodeRow(episode: episode, watched: watched, flip: flip)
+            .disabled(screens.marking[episode.id] != nil)
             .swipeActions(edge: .leading, allowsFullSwipe: true) {
                 if episode.aired {
                     Button(
                         watched ? "Unwatch" : "Watched",
-                        systemImage: watched ? "arrow.uturn.backward" : "checkmark"
-                    ) { flip(episode) }
+                        systemImage: watched ? "arrow.uturn.backward" : "checkmark",
+                        action: flip
+                    )
                     .tint(Theme.surfaceRaised)
                 }
             }
-    }
-
-    private func flip(_ episode: ShowEpisode) {
-        flipped.formSymmetricDifference([episode.id])
     }
 }
 
@@ -143,18 +134,11 @@ private struct EpisodeRow: View {
 
     var body: some View {
         HStack(spacing: 4) {
-            Button(action: flip) {
-                Image(systemName: watched ? "checkmark.circle.fill" : "circle")
-                    .font(.title2)
-                    .foregroundStyle(watched ? Theme.accent : Theme.muted)
-                    .opacity(episode.aired ? 1 : 0.35)
-                    .frame(width: 44, height: 44)
-                    .contentShape(.rect)
-            }
-            .buttonStyle(.plain)
-            .disabled(!episode.aired)
-            .accessibilityLabel("\(code) watched")
-            .accessibilityValue(watched ? "Yes" : "No")
+            CheckButton(checked: watched, action: flip)
+                .opacity(episode.aired ? 1 : 0.35)
+                .disabled(!episode.aired)
+                .accessibilityLabel("\(code) watched")
+                .accessibilityValue(watched ? "Yes" : "No")
 
             VStack(alignment: .leading, spacing: 3) {
                 Text(episode.name ?? "Untitled episode")

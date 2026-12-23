@@ -43,6 +43,10 @@ struct APIClient: Sendable {
         try await send("GET", path, token: token)
     }
 
+    func write(_ method: String, _ path: String, token: String) async throws -> Data {
+        try await send(method, path, token: token)
+    }
+
     static func decode<Response: Decodable>(_ data: Data) throws -> Response {
         do {
             return try JSONDecoder.api.decode(Response.self, from: data)

@@ -72,6 +72,9 @@ extension WatchProgress {
     var progress: Double {
         airedCount > 0 ? min(1, Double(watchedCount) / Double(airedCount)) : 0
     }
+
+    /// Everything out is watched. False when nothing is out yet.
+    var isCaughtUp: Bool { airedCount > 0 && watchedCount >= airedCount }
 }
 
 struct WatchingShow: Decodable, Sendable, Identifiable, WatchProgress {
@@ -126,8 +129,8 @@ struct UpcomingMovie: Decodable, Sendable, Identifiable {
 }
 
 struct WatchingResponse: Decodable, Sendable {
-    let hero: WatchingShow?
-    let continueWatching: [WatchingShow]
+    var hero: WatchingShow?
+    var continueWatching: [WatchingShow]
     let upcoming: [UpcomingSection]
     let upcomingMovies: [UpcomingMovie]
 }
@@ -143,24 +146,33 @@ struct ShowEpisode: Decodable, Sendable, Identifiable {
     let airDate: Date?
     /// Out already. One that isn't can't be marked watched.
     let aired: Bool
-    let watched: Bool
+    var watched: Bool
 }
 
 /// The parts of the show page the app uses so far. The API sends more.
 struct ShowResponse: Decodable, Sendable, WatchProgress {
     struct Season: Decodable, Sendable {
         let seasonNumber: Int
-        let episodes: [ShowEpisode]
+        var episodes: [ShowEpisode]
     }
 
     let id: String
     let name: String
     let backdropUrl: URL?
     let metaLine: String?
-    let airedCount: Int
-    let watchedCount: Int
+    var airedCount: Int
+    var watchedCount: Int
     /// The season being watched. Null for a show with no episodes.
-    let season: Season?
+    var season: Season?
+}
+
+/// How things stand after marking or unmarking an episode.
+struct EpisodeWatchedResponse: Decodable, Sendable {
+    let episodeId: String
+    let watched: Bool
+    let showId: String
+    /// Null when the show isn't tracked.
+    let show: WatchingShow?
 }
 
 extension JSONDecoder {

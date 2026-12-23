@@ -47,14 +47,33 @@ final class Session {
 
     /// Fetches a screen and keeps a copy of it.
     func load<Screen: Decodable & Sendable>(_ path: String) async throws -> Screen {
+        let (screen, data): (Screen, Data) = try await signedIn { [client] token in
+            try await client.get(path, token: token)
+        }
+        cache.write(data, for: path)
+        return screen
+    }
+
+    /// Changes something, and returns how things stand after it.
+    func write<Answer: Decodable & Sendable>(
+        _ method: String, _ path: String
+    ) async throws -> Answer {
+        let (answer, _): (Answer, Data) = try await signedIn { [client] token in
+            try await client.write(method, path, token: token)
+        }
+        return answer
+    }
+
+    private func signedIn<Answer: Decodable & Sendable>(
+        _ request: @Sendable (_ token: String) async throws -> Data
+    ) async throws -> (Answer, Data) {
         guard let token else { throw CancellationError() }
         do {
-            let data = try await client.get(path, token: token)
-            let screen: Screen = try APIClient.decode(data)
+            let data = try await request(token)
+            let answer: Answer = try APIClient.decode(data)
             // Someone may have signed out, or in as another account, meanwhile.
             guard self.token == token else { throw CancellationError() }
-            cache.write(data, for: path)
-            return screen
+            return (answer, data)
         } catch let error as APIError where error.kind == .signedOut {
             if self.token == token { end(notice: error.message) }
             throw CancellationError()

@@ -50,7 +50,7 @@ const {
   setSeasonWatched,
   unmarkEpisodeWatched,
 } = await import("@/app/actions");
-const { getListDetail, getLists, getListsForTitle, getMovieBuckets, getMovieDetail, getProfileStats, getShowBuckets, getShowDetail, getTrackedShows, getUpcomingEpisodes } =
+const { getListDetail, getLists, getListsForTitle, getEpisodeMark, getMovieBuckets, getMovieDetail, getProfileStats, getShowBuckets, getShowDetail, getTrackedShow, getTrackedShows, getUpcomingEpisodes } =
   await import("@/lib/queries");
 const { prisma } = await import("@/lib/prisma");
 const { resetDatabase, seedSeasonedShow, seedShow, seedUser, statusOf, watchEpisode } =
@@ -96,6 +96,21 @@ describe("reads never cross accounts", () => {
 
     expect(forB.watchedCount).toBe(2);
     expect(forB.fullyWatched).toBe(true);
+  });
+
+  it("answers for one show and one episode by the caller's own rows", async () => {
+    const { episodeIds } = await seedShow({
+      showId: "500",
+      offsets: [-2, -1],
+      status: "watching",
+      watched: [0],
+      userId: B,
+    });
+
+    expect(await getTrackedShow(A, "500")).toBeNull();
+    expect((await getTrackedShow(B, "500"))?.watchedCount).toBe(1);
+    expect((await getEpisodeMark(A, episodeIds[0]))?.watched).toBe(false);
+    expect((await getEpisodeMark(B, episodeIds[0]))?.watched).toBe(true);
   });
 
   it("does not show upcoming episodes for a show only someone else tracks", async () => {

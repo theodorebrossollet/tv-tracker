@@ -14,6 +14,8 @@ final class ScreenStore<Screen: Decodable & Sendable> {
     @ObservationIgnored private let path: String
     @ObservationIgnored private let session: Session
     @ObservationIgnored private var running: Task<Void, Never>?
+    /// Counts `update` calls, so an answer asked for before one can be told apart.
+    @ObservationIgnored private var updates = 0
 
     init(_ path: String, session: Session) {
         self.path = path
@@ -36,10 +38,26 @@ final class ScreenStore<Screen: Decodable & Sendable> {
         await task.value
     }
 
+    /// Puts what a write returned into the screen. An answer already on its way
+    /// may predate the write, so it is dropped and asked for again.
+    func update(_ change: (inout Screen) -> Void) {
+        updates += 1
+        if var screen {
+            change(&screen)
+            self.screen = screen
+        }
+    }
+
     private func fetch() async {
         defer { running = nil }
         do {
-            screen = try await session.load(path)
+            var asked: Int
+            var answer: Screen
+            repeat {
+                asked = updates
+                answer = try await session.load(path)
+            } while asked != updates
+            screen = answer
             loadedAt = .now
             failure = nil
         } catch let error as APIError {
