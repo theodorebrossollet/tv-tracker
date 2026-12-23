@@ -168,6 +168,10 @@ but the first, and `refresh`) answer with that whole page, for the `?season=` on
 screen: one change moves counts, averages, what is next and which statuses are
 on offer. A movie's writes (`PUT`/`DELETE` on `/api/v1/movies/:id/status` and
 `/rating`, `POST /api/v1/movies/:id/watch-again`) answer with the movie page.
+A list's (`POST /api/v1/lists`, `PUT /api/v1/lists/:id`, `POST
+/api/v1/lists/:id/items`, `DELETE /api/v1/lists/:id/items/:itemId` and
+`PUT`/`DELETE` on `.../items/:itemId/ticked`) answer with that whole list, and
+`DELETE /api/v1/lists/:id` with the lists that are left.
 
 Rules carried over:
 
@@ -432,10 +436,10 @@ here should live only in a conversation.
   shares (`lib/api`). **Phase 3 is done**: the project, sign-in, the tab
   bar, Watching and a first show page run on the owner's iPhone. **Phase 4 has
   begun**, one pull request each: marking episodes (done: `lib/api/episodes.ts`,
-  `Core/Screens.swift`); the rest of the show page and the movie page (done,
-  except adding either to a list, which comes with Lists); Library (done:
-  `Core/Library.swift`); Search (done, except adding to a list:
-  `Core/TitleSearch.swift`); Lists; Discover; profile and settings.
+  `Core/Screens.swift`); the rest of the show page and the movie page (done);
+  Library (done: `Core/Library.swift`); Search (done: `Core/TitleSearch.swift`);
+  Lists (done: `lib/api/lists.ts`, `Core/Lists.swift`); Discover; profile and
+  settings.
 - **Read first**: `AGENTS.md`, `docs/scope-ios.md`, this doc, then the design canvas.
   The canvas is private: ask the owner for the link or for exported screens.
   Artwork, titles and numbers on it are placeholders.

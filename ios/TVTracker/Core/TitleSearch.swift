@@ -35,7 +35,7 @@ final class TitleSearch {
     private var answer: (question: Question, results: [SearchResult])?
     private var refusal: (question: Question, error: APIError)?
     /// Titles added from here, which can be taken off again with the same button.
-    private var addedHere: Set<SearchResult.Key> = []
+    private var addedHere: Set<TitleKey> = []
     /// Counts changes, so an answer asked for before one can be told apart.
     @ObservationIgnored private var updates = 0
     @ObservationIgnored private let session: Session
