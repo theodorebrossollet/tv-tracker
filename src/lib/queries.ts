@@ -3,14 +3,16 @@ import "server-only";
 import { cache } from "react";
 
 import { Prisma } from "@/generated/prisma/client";
-import { hasSeriesEnded } from "@/lib/format";
+import { easternDateKey, hasSeriesEnded } from "@/lib/format";
 import { isListItemWatched, type ListKind } from "@/lib/lists";
 import { describeError, logger } from "@/lib/logger";
 import { prisma } from "@/lib/prisma";
 import { seasonAverage, showAverage } from "@/lib/ratings";
 import { ensureShowCached } from "@/lib/shows";
-import { getMovieDetails, TmdbError } from "@/lib/tmdb";
+import { getMovieDetails, getMovieReleaseDates, TmdbError } from "@/lib/tmdb";
 import type { MovieStatus, TrackStatus } from "@/lib/types";
+import { airDay } from "@/lib/upcoming-days";
+import { getUpcomingMovieCandidates } from "@/lib/upcoming-movies";
 
 // Every function here takes a userId, and every read through `Show.tracked` or
 // `Episode.watched` filters by it. Those two relations are lists now — one
@@ -1267,4 +1269,138 @@ export async function getListsForTitle(
     onList: row.items.length > 0,
     itemId: row.items[0]?.id ?? null,
   }));
+}
+
+/** How many days before today still count as new, so a missed run is made up. */
+const NEW_LOOK_BACK_DAYS = 2;
+
+/**
+ * The first date ("2026-11-20") a notification may be about: today's Eastern
+ * date or one of the two before it, and never one from before the account had a
+ * phone to notify.
+ */
+export function newSince(now: Date, registeredAt: Date): string {
+  const first = new Date(`${easternDateKey(now)}T00:00:00.000Z`);
+  first.setUTCDate(first.getUTCDate() - NEW_LOOK_BACK_DAYS);
+
+  const lookBack = airDay(first);
+  const registered = easternDateKey(registeredAt);
+  return registered > lookBack ? registered : lookBack;
+}
+
+export interface NewEpisode {
+  episodeId: string;
+  showId: string;
+  showName: string;
+  seasonNumber: number;
+  episodeNumber: number;
+  name: string | null;
+  airDate: Date;
+}
+
+/**
+ * Episodes to announce: aired since `since`, not watched, of shows this account
+ * is watching (or has on its watchlist, when that was asked for). Whether one
+ * was announced already is the caller's to check, by claiming it.
+ *
+ * Both filters carry `userId`. Without it the first announces what someone else
+ * follows, and the second stays silent about what someone else has watched.
+ */
+export async function getNewEpisodes(
+  userId: string,
+  options: {
+    now: Date;
+    since: string;
+    premieresOnly: boolean;
+    includeWatchlist: boolean;
+  },
+): Promise<NewEpisode[]> {
+  const statuses = options.includeWatchlist
+    ? ["watching", "watchlist"]
+    : ["watching"];
+
+  const episodes = await prisma.episode.findMany({
+    where: {
+      // An air date's UTC calendar date is its broadcast date.
+      airDate: {
+        gte: new Date(`${options.since}T00:00:00.000Z`),
+        lte: options.now,
+      },
+      ...(options.premieresOnly && { episodeNumber: 1 }),
+      show: { tracked: { some: { userId, status: { in: statuses } } } },
+      watched: { none: { userId } },
+    },
+    orderBy: [
+      { showId: "asc" },
+      { seasonNumber: "asc" },
+      { episodeNumber: "asc" },
+    ],
+    select: {
+      id: true,
+      showId: true,
+      seasonNumber: true,
+      episodeNumber: true,
+      name: true,
+      airDate: true,
+      show: { select: { name: true } },
+    },
+  });
+
+  return episodes.map(({ id, show, airDate, ...episode }) => ({
+    ...episode,
+    episodeId: id,
+    showName: show.name,
+    // Safe: the query filters to episodes with an air date.
+    airDate: airDate as Date,
+  }));
+}
+
+export interface NewMovie {
+  movieId: string;
+  title: string;
+  /** Its digital release in the account's country. */
+  releaseDate: Date;
+}
+
+/**
+ * Watchlist movies whose digital release in `country` came since `since`. The
+ * first digital date is the one that counts: a later one is a reissue.
+ *
+ * A movie TMDB can't answer for is left out, and looked up again tomorrow.
+ */
+export async function getNewMovies(
+  userId: string,
+  country: string | null,
+  options: { now: Date; since: string },
+): Promise<NewMovie[]> {
+  if (!country) return [];
+
+  const candidates = await getUpcomingMovieCandidates(userId, options.now);
+  const lookups = await Promise.allSettled(
+    candidates.map(({ movieId }) => getMovieReleaseDates(movieId)),
+  );
+
+  return lookups.flatMap((lookup, index) => {
+    if (lookup.status === "rejected") {
+      logger.warn("notify.movie_dates_failed", describeError(lookup.reason));
+      return [];
+    }
+
+    const releaseDate = lookup.value
+      .find(({ code }) => code === country)
+      ?.releases.filter(({ kind }) => kind === "digital")
+      .map(({ date }) => date)
+      .sort((a, b) => a.getTime() - b.getTime())
+      .at(0);
+    if (
+      !releaseDate ||
+      !isAired(releaseDate, options.now) ||
+      airDay(releaseDate) < options.since
+    ) {
+      return [];
+    }
+
+    const { movieId, title } = candidates[index];
+    return [{ movieId, title, releaseDate }];
+  });
 }

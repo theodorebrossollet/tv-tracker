@@ -28,6 +28,13 @@ vi.mock("@/lib/tmdb", async (importOriginal) => ({
       year: "2020",
     },
   ]),
+  // Every movie came out on digital in France yesterday.
+  getMovieReleaseDates: vi.fn(async () => [
+    {
+      code: "FR",
+      releases: [{ kind: "digital", date: new Date(Date.now() - 86_400_000) }],
+    },
+  ]),
 }));
 
 // Actions run as user A throughout; user B is the bystander whose data must
@@ -50,7 +57,7 @@ const {
   setSeasonWatched,
   unmarkEpisodeWatched,
 } = await import("@/app/actions");
-const { getListDetail, getLists, getListsForTitle, getEpisodeMark, getMovieBuckets, getMovieDetail, getProfileStats, getShowBuckets, getShowDetail, getTrackedShow, getTrackedShows, getUpcomingEpisodes } =
+const { getListDetail, getLists, getListsForTitle, getEpisodeMark, getMovieBuckets, getMovieDetail, getNewEpisodes, getNewMovies, getProfileStats, getShowBuckets, getShowDetail, getTrackedShow, getTrackedShows, getUpcomingEpisodes } =
   await import("@/lib/queries");
 const { prisma } = await import("@/lib/prisma");
 const { resetDatabase, seedSeasonedShow, seedShow, seedUser, statusOf, watchEpisode } =
@@ -516,5 +523,45 @@ describe("discover reads never cross accounts", () => {
     });
 
     expect((await getSeeds(B)).map((s) => s.id).sort()).toEqual(["320", "321"]);
+  });
+});
+
+describe("what is new never crosses accounts", () => {
+  const options = {
+    now: new Date(),
+    since: "2000-01-01",
+    premieresOnly: false,
+    includeWatchlist: true,
+  };
+  const newFor = async (userId: string) =>
+    (await getNewEpisodes(userId, options)).map(({ episodeId }) => episodeId);
+
+  it("announces the caller's own shows, by the caller's own watch marks", async () => {
+    // Both watch 500; only B has seen it. Only B follows 200.
+    await seedShow({ showId: "500", offsets: [-1], status: "watching", userId: A });
+    await seedShow({ showId: "500", offsets: [-1], status: "watching", watched: [0], userId: B });
+    await seedShow({ showId: "200", offsets: [-1], status: "watching", userId: B });
+
+    expect(await newFor(A)).toEqual(["500-e1"]);
+    expect(await newFor(B)).toEqual(["200-e1"]);
+  });
+
+  it("goes by the caller's status for a shared show", async () => {
+    await seedShow({ showId: "500", offsets: [-1], status: "stopped", userId: A });
+    await seedShow({ showId: "500", offsets: [-1], status: "watching", userId: B });
+
+    expect(await newFor(A)).toEqual([]);
+  });
+
+  it("announces the caller's own movies", async () => {
+    await prisma.movie.create({
+      data: { id: "9", title: "Nine", releaseDate: new Date() },
+    });
+    await prisma.trackedMovie.create({
+      data: { userId: B, movieId: "9", status: "watchlist" },
+    });
+
+    expect(await getNewMovies(A, "FR", options)).toEqual([]);
+    expect(await getNewMovies(B, "FR", options)).toHaveLength(1);
   });
 });
