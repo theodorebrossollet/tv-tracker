@@ -74,6 +74,8 @@ model User {
   settings             Settings?
   sessions             Session[]
   dismissedSuggestions DismissedSuggestion[]
+  deviceTokens         DeviceToken[]
+  notificationLogs     NotificationLog[]
 }
 
 /// A logged-in session. Stored rather than signed into a stateless cookie so a
@@ -92,7 +94,8 @@ model Session {
   /// the column. A label only; what a session may do never depends on it.
   client String?
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  deviceTokens DeviceToken[]
 
   @@index([userId])
   /// For the daily sweep of expired rows; nothing else deletes them.
@@ -386,6 +389,47 @@ model DismissedSuggestion {
   @@unique([userId, kind, tmdbId])
 }
 
+/// An iPhone that can be sent notifications. It belongs to the session that
+/// registered it: signing out, in any way, deletes the session and this with it.
+model DeviceToken {
+  id          String   @id @default(cuid())
+  userId      String
+  sessionId   String
+  /// Apple's address for the app on this phone, in hex. Never log it.
+  token       String   @unique
+  /// "production" (TestFlight) or "sandbox" (installed from Xcode): which of
+  /// Apple's two servers knows the token. The other refuses it.
+  environment String
+  /// Kept when the app registers again. Nothing that came out before it is
+  /// announced.
+  createdAt   DateTime @default(now())
+  lastSeenAt  DateTime @default(now())
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  session Session @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([sessionId])
+}
+
+/// What has been announced to an account, so nothing is announced twice. The
+/// row is written before sending, as a claim: see `lib/services/notify.ts`.
+model NotificationLog {
+  id        String    @id @default(cuid())
+  userId    String
+  /// "show", "movie", or "test" for the last test notification.
+  kind      String
+  /// The title and its date, like "show:1396:2026-11-20".
+  refKey    String
+  status    String // "pending" | "sent" | "failed"
+  claimedAt DateTime
+  sentAt    DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, kind, refKey])
+}
+
 /// One row of preferences per account, keyed by the user it belongs to. Kept
 /// in the database rather than a file, which Vercel would wipe on redeploy.
 model Settings {
@@ -402,6 +446,22 @@ model Settings {
   /// see docs/scope.md for why that's currently left as UI copy rather than
   /// gated behind anything, and revisit if this ever isn't friends and family.
   providerIds String?
+
+  /// Notifications on the iPhone. `notifyEnabled` above is the master switch;
+  /// these choose what it covers.
+  notifyEpisodes      Boolean @default(true)
+  notifyMovies        Boolean @default(true)
+  /// Only the first episode of a season.
+  notifyPremieresOnly Boolean @default(false)
+  /// Shows on the watchlist too, not only the ones being watched.
+  notifyWatchlist     Boolean @default(false)
+  /// 0 to 23, in `notifyTimeZone`: alerts arrive once a day, after this hour.
+  notifyHour          Int     @default(18)
+  /// An IANA name ("Europe/Paris"), sent by the app. Null means no alerts yet.
+  notifyTimeZone      String?
+  /// The last day ("2026-11-20", in `notifyTimeZone`) whose alerts were taken
+  /// care of. Text, because it is a calendar date and not an instant.
+  notifiedOn          String?
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }

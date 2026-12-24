@@ -124,6 +124,9 @@ export async function clearAllData(
       prisma.list.deleteMany({ where: { userId } }),
       prisma.settings.deleteMany({ where: { userId } }),
       prisma.dismissedSuggestion.deleteMany({ where: { userId } }),
+      // It names the titles that were announced. The phone itself stays
+      // registered, as its session does: with the settings gone nothing is sent.
+      prisma.notificationLog.deleteMany({ where: { userId } }),
     ]);
   } catch (error) {
     return toServiceFailure(error);
