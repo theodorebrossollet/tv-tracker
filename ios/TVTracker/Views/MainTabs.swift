@@ -5,52 +5,95 @@ enum TitleLink: Hashable {
     case show(String)
     case movie(String)
     case list(String)
+    case profile, country, services
 
     init(_ title: TitleKey) {
         self = title.kind == .movie ? .movie(title.id) : .show(title.id)
     }
 }
 
-struct MainTabs: View {
+/// Where someone is in the app.
+struct Places {
+    enum Main { case watching, library, discover, lists, search }
+
+    var tab = Main.watching
+    var watching: [TitleLink] = []
+    var library: [TitleLink] = []
+    var discover: [TitleLink] = []
+    var lists: [TitleLink] = []
+    var search: [TitleLink] = []
+}
+
+/// Everything behind the sign-in, and behind Face ID when that is on. The screens
+/// are taken away while locked, open sheets included, but what they had loaded and
+/// where they were is kept here.
+struct SignedInView: View {
     let session: Session
+    let lock: AppLock
     @State private var screens: Screens
-    @State private var watchingPath: [TitleLink] = []
-    @State private var libraryPath: [TitleLink] = []
-    @State private var discoverPath: [TitleLink] = []
-    @State private var listsPath: [TitleLink] = []
-    @State private var searchPath: [TitleLink] = []
+    @State private var places = Places()
     @Environment(\.scenePhase) private var scenePhase
 
-    init(session: Session) {
+    init(session: Session, lock: AppLock) {
         self.session = session
+        self.lock = lock
         _screens = State(initialValue: Screens(session: session))
     }
 
     var body: some View {
-        TabView {
-            Tab("Watching", systemImage: "play.tv") {
-                titles($watchingPath) {
-                    WatchingView(screens: screens, open: { open($0, on: $watchingPath) }) { profile }
+        Group {
+            if lock.isLocked {
+                LockView(lock: lock)
+            } else {
+                MainTabs(session: session, lock: lock, screens: screens, places: $places)
+            }
+        }
+        .onChange(of: scenePhase) {
+            if scenePhase == .background { lock.lock() }
+        }
+    }
+}
+
+private struct MainTabs: View {
+    let session: Session
+    let lock: AppLock
+    let screens: Screens
+    @Binding var places: Places
+    @Environment(\.scenePhase) private var scenePhase
+
+    var body: some View {
+        TabView(selection: $places.tab) {
+            Tab("Watching", systemImage: "play.tv", value: Places.Main.watching) {
+                titles($places.watching) {
+                    WatchingView(screens: screens, open: { open($0, on: $places.watching) }) {
+                        avatar(on: $places.watching)
+                    }
                 }
             }
-            Tab("Library", systemImage: "books.vertical") {
-                titles($libraryPath) {
-                    LibraryView(screens: screens, open: { open($0, on: $libraryPath) }) { profile }
+            Tab("Library", systemImage: "books.vertical", value: Places.Main.library) {
+                titles($places.library) {
+                    LibraryView(screens: screens, open: { open($0, on: $places.library) }) {
+                        avatar(on: $places.library)
+                    }
                 }
             }
-            Tab("Discover", systemImage: "sparkles") {
-                titles($discoverPath) {
-                    DiscoverView(screens: screens, open: { open($0, on: $discoverPath) }) { profile }
+            Tab("Discover", systemImage: "sparkles", value: Places.Main.discover) {
+                titles($places.discover) {
+                    DiscoverView(screens: screens, open: { open($0, on: $places.discover) }) {
+                        avatar(on: $places.discover)
+                    }
                 }
             }
-            Tab("Lists", systemImage: "list.bullet") {
-                titles($listsPath) {
-                    ListsView(screens: screens, open: { open($0, on: $listsPath) }) { profile }
+            Tab("Lists", systemImage: "list.bullet", value: Places.Main.lists) {
+                titles($places.lists) {
+                    ListsView(screens: screens, open: { open($0, on: $places.lists) }) {
+                        avatar(on: $places.lists)
+                    }
                 }
             }
-            Tab("Search", systemImage: "magnifyingglass", role: .search) {
-                titles($searchPath) {
-                    SearchView(screens: screens) { open($0, on: $searchPath) }
+            Tab("Search", systemImage: "magnifyingglass", value: Places.Main.search, role: .search) {
+                titles($places.search) {
+                    SearchView(screens: screens) { open($0, on: $places.search) }
                 }
             }
         }
@@ -75,8 +118,8 @@ struct MainTabs: View {
         }
     }
 
-    private var profile: some View {
-        ProfileMenu(nickname: screens.me.screen?.nickname, signOut: session.signOut)
+    private func avatar(on path: Binding<[TitleLink]>) -> some View {
+        AvatarButton(nickname: screens.me.screen?.nickname) { open(.profile, on: path) }
     }
 
     /// A tab whose titles open their pages in it.
@@ -89,6 +132,12 @@ struct MainTabs: View {
                 case .show(let id): ShowView(id: id, screens: screens)
                 case .movie(let id): MovieView(id: id, screens: screens)
                 case .list(let id): ListView(id: id, screens: screens) { open($0, on: path) }
+                case .profile:
+                    ProfileView(screens: screens, lock: lock, signOut: session.signOut) {
+                        open($0, on: path)
+                    }
+                case .country: CountryView(screens: screens)
+                case .services: ServicesView(screens: screens)
                 }
             }
         }
@@ -101,27 +150,18 @@ struct MainTabs: View {
     }
 }
 
-/// The avatar. Phase 4 makes it open the profile; until then it only signs out.
-private struct ProfileMenu: View {
+/// Opens the profile.
+private struct AvatarButton: View {
     let nickname: String?
-    let signOut: () -> Void
+    let action: @MainActor () -> Void
 
     var body: some View {
-        Menu {
-            Section(nickname ?? "Signed in") {
-                Button("Sign out", systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) {
-                    signOut()
-                }
-            }
-        } label: {
-            Text(Format.initials(nickname))
-                .font(.subheadline.bold())
-                .foregroundStyle(Theme.onAccent)
-                .frame(width: 36, height: 36)
-                .background(Theme.accent, in: .circle)
+        Button(action: action) {
+            Avatar(nickname: nickname, size: 36, font: .subheadline.bold())
                 .frame(width: 44, height: 44)
                 .contentShape(.rect)
         }
+        .buttonStyle(.plain)
         .accessibilityLabel("Profile")
     }
 }

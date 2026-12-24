@@ -12,6 +12,9 @@ struct FormattingTests {
         #expect(Format.runtime(49) == "49m")
         #expect(Format.runtime(60) == "1h")
         #expect(Format.runtime(95) == "1h 35m")
+        #expect(Format.watchTime(45) == "45m")
+        #expect(Format.watchTime(119) == "1h")
+        #expect(Format.watchTime(72_250) == "1,204h")
     }
 
     @Test func episodes() {
@@ -70,5 +73,11 @@ struct FormattingTests {
         #expect(Format.days(late, late, timeZone: .gmt) == "1 Oct 2026")
         #expect(Format.days(late, late + 86_400, timeZone: .gmt) == "1 Oct 2026 – 2 Oct 2026")
         #expect(Format.days(nil, nil) == nil)
+    }
+
+    /// On the web's calendar, wherever the phone is.
+    @Test func monthsAreInUTC() throws {
+        let moment = try Date("2026-03-01T00:30:00.000Z", strategy: .iso8601WithMilliseconds)
+        #expect(Format.month(moment) == "Mar 2026")
     }
 }

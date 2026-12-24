@@ -137,6 +137,10 @@ struct ContractTests {
         #expect(me.nickname == "Robin")
         #expect(me.settings.providerIds == [8, 337])
 
+        let options: SettingsOptionsResponse = try APIClient.decode(fixture("settings-options"))
+        #expect(options.countries?.map(\.code) == ["BE", "FR"])
+        #expect(options.services?.map(\.id) == [8, 11])
+
         let login: LoginResponse = try APIClient.decode(fixture("login"))
         #expect(login.token.count == 64)
 

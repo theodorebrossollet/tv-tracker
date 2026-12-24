@@ -39,13 +39,16 @@ export interface MeResponse {
     showsFinished: number;
     memberSince: string;
   };
-  settings: {
-    notifyEnabled: boolean;
-    /** ISO 3166-1 alpha-2, or null until one is picked. */
-    country: string | null;
-    /** TMDB ids of the streaming services the account has. */
-    providerIds: number[];
-  };
+  settings: SettingsResponse;
+}
+
+/** An account's preferences. */
+export interface SettingsResponse {
+  notifyEnabled: boolean;
+  /** ISO 3166-1 alpha-2, or null until one is picked. */
+  country: string | null;
+  /** TMDB ids of the streaming services the account has. */
+  providerIds: number[];
 }
 
 /** An episode ready to be marked watched. */
