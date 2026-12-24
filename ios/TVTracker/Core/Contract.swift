@@ -30,15 +30,24 @@ struct MeResponse: Decodable, Sendable {
         let memberSince: Date
     }
 
-    struct Settings: Decodable, Sendable {
-        let notifyEnabled: Bool
-        let country: String?
-        let providerIds: [Int]
-    }
-
     let nickname: String
     let stats: Stats
-    let settings: Settings
+    var settings: SettingsResponse
+}
+
+struct SettingsResponse: Decodable, Sendable {
+    let notifyEnabled: Bool
+    /// Nil until one is picked.
+    let country: String?
+    /// The streaming services the account has.
+    let providerIds: [Int]
+}
+
+/// What can be picked in settings. Either half can be missing when TMDB is down.
+struct SettingsOptionsResponse: Decodable, Sendable {
+    let countries: [Country]?
+    /// In the account's country, best known first. Several hundred.
+    let services: [StreamingService]?
 }
 
 /// An installed build can outlive the server it was made for, so a status it has

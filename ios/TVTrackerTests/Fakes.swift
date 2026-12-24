@@ -50,3 +50,19 @@ func fakeSession(tokens: MemoryTokens, cache: ScreenCache) -> Session {
         urlSession: URLSession(configuration: configuration))
     return Session(client: client, tokens: tokens, cache: cache)
 }
+
+extension URLRequest {
+    /// URLSession hands a protocol the body as a stream.
+    var bodyData: Data {
+        if let httpBody { return httpBody }
+        guard let stream = httpBodyStream else { return Data() }
+        stream.open()
+        defer { stream.close() }
+        var data = Data()
+        var buffer = [UInt8](repeating: 0, count: 4096)
+        while case let count = stream.read(&buffer, maxLength: buffer.count), count > 0 {
+            data.append(contentsOf: buffer.prefix(count))
+        }
+        return data
+    }
+}

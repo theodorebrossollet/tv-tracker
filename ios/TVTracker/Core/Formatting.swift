@@ -15,6 +15,25 @@ enum Format {
         return rest == 0 ? "\(minutes / 60)h" : "\(minutes / 60)h \(rest)m"
     }
 
+    /// Time spent watching: "45m", then whole hours, "1,204h".
+    static func watchTime(_ minutes: Int) -> String {
+        minutes < 60 ? "\(max(0, minutes))m" : "\(count(minutes / 60))h"
+    }
+
+    /// "1,204"
+    static func count(_ number: Int) -> String {
+        number.formatted(.number.locale(Locale(identifier: "en_GB")))
+    }
+
+    /// A moment as "Mar 2026", in UTC as on the web.
+    static func month(_ moment: Date) -> String {
+        moment.formatted(
+            Date.FormatStyle(
+                locale: Locale(identifier: "en_GB"), calendar: Calendar(identifier: .gregorian),
+                timeZone: .gmt
+            ).month(.abbreviated).year())
+    }
+
     /// An average rating, always with one decimal: "8.0".
     static func average(_ rating: Double) -> String {
         String(format: "%.1f", (rating * 10).rounded() / 10)

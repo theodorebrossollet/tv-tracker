@@ -1,9 +1,8 @@
-import { parseProviderIds } from "@/lib/alternate-countries";
 import { apiRoute } from "@/lib/api/route";
+import { readSettings } from "@/lib/api/settings";
 import type { MeResponse } from "@/lib/api/types";
 import { requireApiSession } from "@/lib/auth";
 import { getProfileStats } from "@/lib/queries";
-import { getSettings } from "@/lib/shows";
 
 export const dynamic = "force-dynamic";
 
@@ -13,7 +12,7 @@ export const GET = apiRoute("api.me.read", async (request) => {
 
   const [stats, settings] = await Promise.all([
     getProfileStats(user.id),
-    getSettings(user.id),
+    readSettings(user.id),
   ]);
 
   return {
@@ -26,10 +25,6 @@ export const GET = apiRoute("api.me.read", async (request) => {
       showsFinished: stats.showsFinished,
       memberSince: stats.memberSince.toISOString(),
     },
-    settings: {
-      notifyEnabled: settings.notifyEnabled,
-      country: settings.country,
-      providerIds: parseProviderIds(settings.providerIds),
-    },
+    settings,
   } satisfies MeResponse;
 });

@@ -7,13 +7,15 @@ struct TVTrackerApp: App {
         Session(client: APIClient(baseURL: $0), tokens: Keychain(), cache: .standard)
     }
 
+    @State private var lock = AppLock(owner: PhoneOwner())
+
     var body: some Scene {
         WindowGroup {
             Group {
                 if let session, let site = Self.siteURL {
                     if let token = session.token {
                         // A new sign-in starts every screen afresh.
-                        MainTabs(session: session).id(token)
+                        SignedInView(session: session, lock: lock).id(token)
                     } else {
                         SignInView(session: session, site: site)
                     }
@@ -24,6 +26,10 @@ struct TVTrackerApp: App {
                         description: Text("Run ios/setup.sh on the Mac, then press Run in Xcode again.")
                     )
                 }
+            }
+            // The choice goes with the account, and a password was enough to sign in.
+            .onChange(of: session?.token) { _, token in
+                if token == nil { lock.turnOff() }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Theme.background)
