@@ -520,14 +520,19 @@ struct RefusalText: View {
                 .font(.footnote)
                 .foregroundStyle(Theme.danger)
                 // The alert it stands in for would have been read out.
-                .onChange(of: refusal, initial: true) {
-                    AccessibilityNotification.Announcement(refusal.message).post()
-                }
+                .isAnnounced(refusal.message)
         }
     }
 }
 
 extension View {
+    /// Has VoiceOver read out something that comes up on its own.
+    func isAnnounced(_ text: String) -> some View {
+        onChange(of: text, initial: true) {
+            AccessibilityNotification.Announcement(text).post()
+        }
+    }
+
     /// For a sheet that shows `RefusalText`: no alert opens under it.
     func holdsRefusals(_ screens: Screens) -> some View {
         onAppear { screens.sheetIsOpen = true }

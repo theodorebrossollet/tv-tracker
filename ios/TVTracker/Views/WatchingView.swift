@@ -1,4 +1,3 @@
-import Accessibility
 import SwiftUI
 
 /// What to watch next.
@@ -28,7 +27,6 @@ struct WatchingView<Profile: View>: View {
         }
         .background(Theme.background)
         .toolbar(.hidden, for: .navigationBar)
-        .feelsChanges(screens)
     }
 
     private func content(_ screen: WatchingResponse, topInset: CGFloat) -> some View {
@@ -90,8 +88,8 @@ struct WatchingView<Profile: View>: View {
                 UndoNotice(text: "Marked watched") {
                     Task { await screens.mark(episodeId, watched: false) }
                 }
+                .isAnnounced("Marked watched")
                 .task(id: episodeId) {
-                    AccessibilityNotification.Announcement("Marked watched").post()
                     // It takes longer to reach by ear.
                     try? await Task.sleep(for: .seconds(isUsingVoiceOver ? 30 : 6))
                     if !Task.isCancelled { screens.forgetUndo(episodeId) }

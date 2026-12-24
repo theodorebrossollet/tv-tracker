@@ -54,7 +54,6 @@ struct MovieView: View {
                     screens: screens)
             }
         }
-        .feelsChanges(screens)
         // The answer may be another country, if TMDB dropped this one.
         .onChange(of: extras.loadedAt) { pickedCountry = nil }
         .task(id: scenePhase) {

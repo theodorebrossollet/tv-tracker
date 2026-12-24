@@ -52,7 +52,6 @@ struct DiscoverView<Profile: View>: View {
         }
         .background(Theme.background)
         .toolbar(.hidden, for: .navigationBar)
-        .feelsChanges(screens)
         .task(id: Visit(filters: deck.filters, phase: scenePhase)) {
             guard scenePhase == .active else { return }
             await deck.loadIfOld()

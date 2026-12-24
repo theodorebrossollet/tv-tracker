@@ -27,7 +27,6 @@ struct SearchView: View {
         }
         .scrollDismissesKeyboard(.interactively)
         .background(Theme.background)
-        .feelsChanges(screens)
         .navigationTitle("Search")
         .searchable(text: $search.text, prompt: "Shows and movies")
         .autocorrectionDisabled()

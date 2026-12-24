@@ -74,7 +74,6 @@ struct ShowView: View {
                 }
             }
         }
-        .feelsChanges(screens)
         // The answer may be another season or country, if TMDB dropped this one.
         .onChange(of: store.loadedAt) { pickedSeason = nil }
         .onChange(of: screens.watchOptions(id).loadedAt) { pickedCountry = nil }

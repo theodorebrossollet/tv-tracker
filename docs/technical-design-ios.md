@@ -389,8 +389,8 @@ better mistake.
   change is drawn: an episode or a season marked, a tick on a "together" list, a
   rating, a Discover choice, and a refusal. Dragging a Discover card is also felt
   where letting go starts to decide. Loading, scrolling and moving about never
-  are. A screen that makes changes adds `.feelsChanges(screens)`, and only the one
-  on show answers.
+  are. The tab view plays them, in one place for every screen and sheet; sign-in,
+  outside it, plays its own refusal.
 - **When a load fails**: with nothing to show, the screen or the part says why in its
   place, with "Try again". With something to show, it stays, under a notice at the
   bottom, for the Watch and About tabs and Discover's cards too.

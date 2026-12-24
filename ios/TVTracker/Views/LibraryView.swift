@@ -26,7 +26,6 @@ struct LibraryView<Profile: View>: View {
         }
         .background(Theme.background)
         .toolbar(.hidden, for: .navigationBar)
-        .feelsChanges(screens)
         .task(id: scenePhase) {
             guard scenePhase == .active else { return }
             await loadIfOld()

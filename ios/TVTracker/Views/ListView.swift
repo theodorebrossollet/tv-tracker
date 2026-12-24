@@ -41,7 +41,6 @@ struct ListView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Theme.background)
-        .feelsChanges(screens)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button("Show as \(layout.other.rawValue)", systemImage: layout.other.symbol) {
