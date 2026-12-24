@@ -29,6 +29,7 @@ struct TVTrackerApp: App {
             .background(Theme.background)
             .foregroundStyle(Theme.foreground)
             .tint(Theme.accent)
+            .toggleStyle(SwitchStyle())
             .preferredColorScheme(.dark)
         }
     }

@@ -302,6 +302,36 @@ struct MoreButton: View {
     }
 }
 
+/// The system's switch has a white knob, which can't be seen on a white accent.
+struct SwitchStyle: ToggleStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        Button {
+            configuration.isOn.toggle()
+        } label: {
+            HStack(spacing: 12) {
+                configuration.label
+                Spacer(minLength: 0)
+                Capsule()
+                    .fill(configuration.isOn ? Theme.accent : Theme.faint.opacity(0.4))
+                    .frame(width: 52, height: 32)
+                    .overlay(alignment: configuration.isOn ? .trailing : .leading) {
+                        Circle()
+                            .fill(configuration.isOn ? Theme.onAccent : Theme.foreground)
+                            .padding(4)
+                    }
+            }
+            .frame(minHeight: 44)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .animation(.snappy, value: configuration.isOn)
+        // VoiceOver still finds a switch.
+        .accessibilityRepresentation {
+            Toggle(configuration).toggleStyle(.switch)
+        }
+    }
+}
+
 /// Underlined tabs, for the parts of one screen.
 struct TabRow<Choice>: View
 where
