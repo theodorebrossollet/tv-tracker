@@ -167,6 +167,8 @@ Choices made while drawing, to confirm on a phone:
   there are several hundred services. The services an account has are listed first.
 - **Hidden suggestions are shown again from the web's settings**, which the profile
   links to.
+- **A tapped notification opens the title on the Watching tab**, closing a sheet
+  that was open.
 - **Smaller-looking controls keep a 44pt touch area** around them (chips,
   episode checks, the avatar).
 
