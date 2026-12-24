@@ -196,8 +196,9 @@ queries as the web. Rules:
 
 Notifications, in short: a daily run for the iPhone app
 (`docs/technical-design-ios.md`, section 3). Off until the four `APNS_*`
-variables are set, nothing calls it yet, and the app hides it unless `PUSH` is `YES`. The website's notification switch is
-the same `Settings.notifyEnabled`. Rules:
+variables are set, and the app hides it unless `PUSH` is `YES`. Vercel calls it
+every hour (`schedules` in `vercel.json`). The website's notification switch is the
+same `Settings.notifyEnabled`. Rules:
 
 - What is new is `getNewEpisodes` and `getNewMovies` in `queries.ts`; sending
   starts from the account, never from a phone's token.
@@ -207,8 +208,8 @@ the same `Settings.notifyEnabled`. Rules:
   nothing; the caller logs Apple's one-word reason.
 - `DeviceToken` goes with its session (cascade), so anything that ends a session
   stops its notifications.
-- Don't add `schedules` to `vercel.json` in a pull request with anything else:
-  see "Scheduling" there for why it can fail every deployment.
+- Change `schedules` in `vercel.json` in a pull request of its own: it is a beta,
+  and a mistake there can fail every deployment. See "Scheduling" there.
 
 The iPhone app, in short: `ios/`, a client of that API and nothing else. Rules:
 

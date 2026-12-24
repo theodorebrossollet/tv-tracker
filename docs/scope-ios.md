@@ -4,8 +4,8 @@ Builds on `AGENTS.md` (how the app works today) and `docs/scope-v2.md`, which
 chose a PWA over a native app. This doc reverses that one decision and says
 why; the technical half is `docs/technical-design-ios.md`.
 
-**Status: building, phase 4 done** (everything but push notifications and polish). Reviewed against
-the code and the design canvas on 22 December 2026: the open questions are
+**Status: built, not yet used for the week in "Success criteria".** Notifications
+also wait for the paid Apple membership. Reviewed against the code and the design canvas on 22 December 2026: the open questions are
 settled (see "Decisions from the review") and the canvas was brought in line the
 same day (see "What the canvas covers"). The canvas ("TV Tracker for iPhone",
 built on the Marquee design system) is private. Where it and this doc differ,
