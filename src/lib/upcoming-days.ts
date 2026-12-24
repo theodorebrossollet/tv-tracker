@@ -175,7 +175,11 @@ export function isSoon(day: string): boolean {
  * the span and the count ("S01E05–E08 · 4 episodes"), since a list of titles
  * is what the show page is for.
  */
-export function rowDetail(row: UpcomingRow): string {
+export function rowDetail(row: {
+  episodes: Array<
+    Pick<UpcomingEpisode, "seasonNumber" | "episodeNumber" | "name">
+  >;
+}): string {
   const first = row.episodes[0];
 
   if (row.episodes.length === 1) {
