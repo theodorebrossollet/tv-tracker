@@ -4,7 +4,7 @@ Builds on `AGENTS.md` (how the app works today) and `docs/scope-v2.md`, which
 chose a PWA over a native app. This doc reverses that one decision and says
 why; the technical half is `docs/technical-design-ios.md`.
 
-**Status: building, phase 3** (the app signs in and shows Watching). Reviewed against
+**Status: building, phase 4 done** (everything but push notifications and polish). Reviewed against
 the code and the design canvas on 22 December 2026: the open questions are
 settled (see "Decisions from the review") and the canvas was brought in line the
 same day (see "What the canvas covers"). The canvas ("TV Tracker for iPhone",
@@ -160,6 +160,13 @@ Choices made while drawing, to confirm on a phone:
   row's menu.
 - **A Discover card opens the title's page for its details**, where the web's
   unfolds. The card itself says how long a movie is and which services stream it.
+- **"Open with Face ID" locks the app every time it is left**, not only at launch,
+  and closes an open sheet. The passcode works too, so a face it doesn't recognise
+  never shuts anyone out.
+- **Country and streaming services open pages of their own**, each with a search:
+  there are several hundred services. The services an account has are listed first.
+- **Hidden suggestions are shown again from the web's settings**, which the profile
+  links to.
 - **Smaller-looking controls keep a 44pt touch area** around them (chips,
   episode checks, the avatar).
 

@@ -93,6 +93,7 @@ final class Screens {
     let libraryShows: ScreenStore<LibraryShowsResponse>
     let libraryMovies: ScreenStore<LibraryMoviesResponse>
     let lists: ScreenStore<ListsResponse>
+    let settingsOptions: ScreenStore<SettingsOptionsResponse>
     let search: TitleSearch
     let deck: Deck
     /// Shows opened since launch, so going back to one finds it as it was left.
@@ -118,6 +119,10 @@ final class Screens {
     private(set) var ticking: [String: Bool] = [:]
     /// The Discover card whose choice is on its way.
     private(set) var choosing: TitleKey?
+    /// The country on its way to being saved; "" is none.
+    private(set) var savingCountry: String?
+    /// The streaming services as last picked, until that is saved.
+    private(set) var savingServices: [Int]?
     /// Why the last change wasn't saved, until it has been read.
     var refusal: Refusal?
     /// A sheet covers the alert that says `refusal`, so it says it itself.
@@ -134,6 +139,7 @@ final class Screens {
         libraryShows = ScreenStore("library", query: .type("shows"), session: session)
         libraryMovies = ScreenStore("library", query: .type("movies"), session: session)
         lists = ScreenStore("lists", session: session)
+        settingsOptions = ScreenStore("settings/options", session: session)
         search = TitleSearch(session: session)
         deck = Deck(session: session)
     }
@@ -282,6 +288,7 @@ final class Screens {
             Task { await search.askAgain() }
         }
         deck.outdate()
+        me.expire()
 
         // After a success, for what the answer doesn't carry, such as the order.
         // After a failure, because the change may have been saved and only the
@@ -505,6 +512,79 @@ final class Screens {
         }
     }
 
+    // MARK: Settings
+
+    /// As many as the server takes (`MAX_PROVIDERS`).
+    static let serviceLimit = 30
+
+    /// The account's country, as it is or is about to be. Nil for none.
+    var country: String? {
+        guard let savingCountry else { return me.screen?.settings.country }
+        return savingCountry.isEmpty ? nil : savingCountry
+    }
+
+    /// The services it has, the same way.
+    var serviceIds: [Int] { savingServices ?? me.screen?.settings.providerIds ?? [] }
+
+    /// Sets the country streaming is looked up in; nil for none. A second choice
+    /// while one is on its way is ignored.
+    func setCountry(_ code: String?) async {
+        guard savingCountry == nil, code != country else { return }
+        savingCountry = code ?? ""
+        await saveSetting("country", ["country": code ?? ""])
+        savingCountry = nil
+        // Services are listed by country, and films come out on different days.
+        outdate(settingsOptions)
+        outdate(watching)
+        outdateStreaming()
+    }
+
+    /// Adds or removes a streaming service. Several can be picked quickly: the
+    /// server is sent the whole list, one request at a time, until it has the last.
+    func setService(_ id: Int, _ has: Bool) async {
+        guard me.screen != nil, serviceIds.contains(id) != has else { return }
+        guard !has || serviceIds.count < Self.serviceLimit else {
+            refusal = Refusal(message: "You can pick up to \(Self.serviceLimit) services.")
+            return
+        }
+        let isSending = savingServices != nil
+        savingServices = has ? serviceIds + [id] : serviceIds.filter { $0 != id }
+        if isSending { return }
+
+        var sent: [Int]?
+        while let wanted = savingServices, wanted != sent {
+            sent = wanted
+            guard await saveSetting("services", ["providerIds": wanted]) else { break }
+        }
+        savingServices = nil
+        outdateStreaming()
+    }
+
+    @discardableResult
+    private func saveSetting(_ name: String, _ body: [String: some Encodable]) async -> Bool {
+        refusal = nil
+        let request = ChangeRequest("PUT", "settings/\(name)", body: body)
+        do {
+            let settings: SettingsResponse = try await session.write(
+                request.method, request.path, body: request.body)
+            me.update { $0.settings = settings }
+            return true
+        } catch {
+            refuse(error)
+            // It may have been saved and only the answer lost.
+            outdate(me)
+            return false
+        }
+    }
+
+    /// Where to watch depends on the country and the services.
+    private func outdateStreaming() {
+        for store in watchOptions.values { store.expire() }
+        for store in movieExtras.values { store.expire() }
+        for store in cardDetails.values { store.expire() }
+        deck.outdate()
+    }
+
     // MARK: Sending
 
     /// Has the server check TMDB for new episodes. It has a task of its own for
@@ -544,6 +624,7 @@ final class Screens {
     private func reloadOthers<Library>(showing title: TitleKey, _ library: ScreenStore<Library>) {
         watching.update { _ in }
         Task { await watching.load() }
+        me.expire()
         outdate(library)
         outdateLists(holding: title)
         deck.outdate()

@@ -4,6 +4,8 @@
 <dict>
 	<key>APIHost</key>
 	<string>$(API_HOST)</string>
+	<key>NSFaceIDUsageDescription</key>
+	<string>Face ID keeps TV Tracker closed to anyone else, if you turn it on in your profile.</string>
 	<key>UIAppFonts</key>
 	<array>
 		<string>InterTight-Bold.ttf</string>

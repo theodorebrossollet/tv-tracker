@@ -175,7 +175,9 @@ A list's (`POST /api/v1/lists`, `PUT /api/v1/lists/:id`, `POST
 `PUT /api/v1/discover/:kind/:id/dismissed`, which answers with the title alone:
 dealing a deck is slow, so the app takes the card off its own copy and asks for
 another deck only when few are left. The other two choices are ordinary status
-writes.
+writes. Settings are two writes, `PUT /api/v1/settings/country` and
+`PUT /api/v1/settings/services` (the whole list each time), and both answer with
+every setting.
 
 Rules carried over:
 
@@ -370,6 +372,11 @@ better mistake.
   `.tabViewSearchActivation(.searchTabSelection)` asks for its own circle back. Each tab has its own `NavigationStack`, so a pushed
   screen keeps the bar: never hide it with `.toolbar(.hidden, for: .tabBar)`. The app icon is rendered from
   `scripts/icons/icon-app.svg` (outlined paths, still no `<text>`).
+- **Face ID** (`Core/AppLock.swift`) locks the app each time it leaves the screen,
+  with the phone's passcode when Face ID doesn't work. While locked, `SignedInView`
+  takes the screens away rather than covering them, because a cover on the root
+  view would sit under an open sheet. What was loaded and which pages were open
+  are kept above it.
 - **Accessibility**: Dynamic Type through `Font.custom(_:size:relativeTo:)`,
   VoiceOver labels on every icon button, touch areas of at least 44pt even where
   the drawing is smaller, and the check button stays the accessible alternative
@@ -405,7 +412,7 @@ better mistake.
 6. The new bundle id and team make it a new app to the phone: delete the
    development one and sign in once more.
 
-TMDB attribution goes on the About screen from the start, matching the web.
+TMDB and JustWatch are named at the foot of the profile, as drawn.
 
 ## 6. Phases
 
@@ -439,12 +446,13 @@ here should live only in a conversation.
 - **Phase 1 is done**: every write is in `lib/services`. **Phase 2 is done**:
   sign-in and every read in section 2's table exist, on what every handler
   shares (`lib/api`). **Phase 3 is done**: the project, sign-in, the tab
-  bar, Watching and a first show page run on the owner's iPhone. **Phase 4 has
-  begun**, one pull request each: marking episodes (done: `lib/api/episodes.ts`,
+  bar, Watching and a first show page run on the owner's iPhone. **Phase 4 is
+  done**, one pull request each: marking episodes (done: `lib/api/episodes.ts`,
   `Core/Screens.swift`); the rest of the show page and the movie page (done);
   Library (done: `Core/Library.swift`); Search (done: `Core/TitleSearch.swift`);
   Lists (done: `lib/api/lists.ts`, `Core/Lists.swift`); Discover (done:
-  `Core/Deck.swift`); profile and settings.
+  `Core/Deck.swift`); profile and settings (`lib/api/settings.ts`,
+  `Core/AppLock.swift`).
 - **Read first**: `AGENTS.md`, `docs/scope-ios.md`, this doc, then the design canvas.
   The canvas is private: ask the owner for the link or for exported screens.
   Artwork, titles and numbers on it are placeholders.
