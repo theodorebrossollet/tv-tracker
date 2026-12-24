@@ -162,7 +162,8 @@ environment variables:
 `DATABASE_URL` is the one to get right: locally it's `file:./dev.db`, in
 production it must be the Turso URL. Vercel's env var box accepts a pasted
 `.env`, so preparing a block with the production values avoids transcribing four
-secrets by hand. (A fifth, `APP_PASSWORD`, used to belong here — removed along
+secrets by hand. The `APNS_*` ones in `.env.example` are only for iPhone
+notifications and can stay unset. (A fifth, `APP_PASSWORD`, used to belong here — removed along
 with the shared password gate that v2's real sessions replaced.)
 
 

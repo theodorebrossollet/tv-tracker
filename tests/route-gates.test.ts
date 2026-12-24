@@ -21,12 +21,13 @@ const APP_DIR = fileURLToPath(new URL("../src/app", import.meta.url));
  * Routes deliberately reachable without a session.
  *
  * `login/` is the sign-in flow itself — gating it would lock everyone out. The
- * cron route is machine-facing and authorises with CRON_SECRET instead, in its
- * own `isAuthorized`. The API's login is the same thing as the login page: there
+ * cron routes are machine-facing and authorise with CRON_SECRET instead, through
+ * `isCronRequest`. The API's login is the same thing as the login page: there
  * is no session yet.
  */
 const UNGATED = [
   "api/v1/auth/login/route.ts",
+  "api/cron/notify/route.ts",
   "api/cron/refresh-episodes/route.ts",
   "login/code/page.tsx",
   "login/page.tsx",

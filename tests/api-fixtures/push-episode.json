@@ -1,0 +1,14 @@
+{
+  "aps": {
+    "alert": {
+      "title": "Harbour Lights",
+      "body": "New today: S01E02 · Part 2"
+    },
+    "sound": "default",
+    "thread-id": "show-100",
+    "category": "EPISODE"
+  },
+  "kind": "show",
+  "id": "100",
+  "episodeId": "100-s1e2"
+}

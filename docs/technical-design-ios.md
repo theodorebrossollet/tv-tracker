@@ -216,7 +216,19 @@ on one side fails a test on the other.
 
 ## 3. Push notifications
 
-Needs the paid Apple Developer Program, so it is the last feature built.
+Needs the paid Apple Developer Program, so it is the last feature built. The
+server half exists: `lib/services/notify.ts` (the daily run), `lib/push.ts` (the
+wording), `lib/apns.ts` (sending), `lib/services/notifications.ts` (preferences,
+phones, the test). It does nothing until there is an Apple key and a schedule,
+and the app's half isn't written.
+
+| Endpoint | |
+|---|---|
+| `GET`, `PUT /api/v1/settings/notifications` | `{ enabled, episodes, movies, premieresOnly, watchlist, hour, timeZone }`; `PUT` takes only the fields that change |
+| `PUT /api/v1/devices` | `{ token, environment, timeZone }`, all three; answers with the settings |
+| `DELETE /api/v1/devices` | forgets the caller's phone; no body |
+| `POST /api/v1/devices/test` | `{ sent }`; `limited` within a minute, `not_allowed` with no phone or no Apple key, `upstream` when Apple refuses |
+| `GET /api/cron/notify` | the hourly run |
 
 ### Data (two additive migrations, applied before merging)
 
@@ -226,18 +238,26 @@ First migration, two new tables:
   (`sandbox` | `production`), `sessionId` (cascades), `createdAt`,
   `lastSeenAt`. Registered with `PUT /api/v1/devices`, removed on sign-out and
   when APNs answers `410 Unregistered`. A token already held by another account
-  moves to the one registering it.
+  moves to the one registering it. A session has one token: registering a new one
+  replaces it and keeps `createdAt`, since it is the same phone. The app registers
+  at every launch, because Apple can change the token.
 - `NotificationLog`: `userId`, `kind`, `refKey` (e.g. `show:1396:2026-11-20`),
   `status` (`pending` | `sent` | `failed`), `claimedAt`, `sentAt` (nullable),
-  unique on (`userId`, `kind`, `refKey`).
+  unique on (`userId`, `kind`, `refKey`). `kind` is `show`, `movie`, or `test`: one
+  row per account that holds the time of the last test.
 
 Second migration, columns on `Settings` next to `notifyEnabled` (the master
 switch): `notifyEpisodes`, `notifyMovies`, `notifyPremieresOnly` and
 `notifyWatchlist` ("Which shows": off is watching only, on adds the watchlist),
 plus `notifyHour` (0 to 23, default 18), `notifyTimeZone` (nullable; no alerts
 until the app has sent it) and `notifiedOn` (nullable, see Scheduling).
-Additive `ADD COLUMN`s with defaults: read the generated SQL, since
-`NOT NULL DEFAULT` can rebuild the table in SQLite (back up first either way).
+Additive `ADD COLUMN`s with defaults. Prisma generated a rebuild of the whole
+table for this one, so its SQL is written by hand (back up first either way).
+
+"Clear all my data" deletes the log and, with the settings, every choice made
+here, the time zone included. The phone stays registered, as its session does, and
+nothing is sent until notifications are turned on again and the app has registered
+once more.
 
 ### What counts as new
 
@@ -248,7 +268,8 @@ stopped), not already watched and not already logged as `sent`, grouped into
 one notification per show. The look-back is what makes a skipped or failed run
 recoverable; looking only at today would lose that day for good. Dates before
 the device was registered are left out, so turning notifications on doesn't
-announce the last three days.
+announce the last three days. (That is the phone's date, not the switch's: turning
+the switch off and on again later does announce them.)
 
 Movies use `getUpcomingMovieCandidates` and `getMovieReleaseDates` (digital, in
 the user's Settings country, same look-back). Not `nextReleases`: it drops
@@ -267,11 +288,32 @@ phone's time zone. An hourly job, a few minutes past each hour, calls
 - **Vercel Schedules, not Cron Jobs.** On the free Hobby plan a cron job may run
   only once a day, but Schedules, their replacement, may run every 15 minutes,
   starting within a 15-minute window. So an hourly run costs nothing extra, and
-  the picker offers whole hours only. This comes from Vercel's limits page as
-  quoted by a search on 22 December 2026, not from a trial: confirm it, and how
-  the call is authenticated, at the start of phase 5. The daily refresh stays as
-  it is. If an hourly run turns out not to be possible, fall back to one fixed
-  evening run and leave the picker out.
+  the picker offers whole hours only. The daily refresh stays a cron job.
+- **It is not declared yet.** Checked on 24 December 2026, against search results
+  quoting Vercel's docs and the types in its `@vercel/config` package: Schedules
+  is a public beta on every plan, and a schedule with a `path` sends
+  `Authorization: Bearer $CRON_SECRET` as a cron job does. But the README of
+  Vercel's own `@vercel/schedules` package says deploying one **fails** unless
+  Schedules is enabled for the team, and only the owner can see whether it is.
+  `vercel.json` is read by every deployment, so this goes in alone, on a branch,
+  and is merged only once its preview has deployed:
+
+  ```json
+  "schedules": {
+    "notify": {
+      "schedule": "7 * * * *",
+      "path": "/api/cron/notify",
+      "requestMethod": "GET"
+    }
+  }
+  ```
+
+  Beside `crons`, which stays. `requestMethod` matters: without it Vercel sends
+  `POST`, which the route doesn't answer. Nothing is lost by waiting, because no
+  phone can register before the app's half exists. If it can't be enabled, fall
+  back to one fixed evening run with `crons`, leave the picker out, and have the
+  run ignore `notifyHour`: one call a day before someone's hour would never send
+  them anything.
 - **"Is it past their hour, and not done today?"**, never "is it their hour?", so
   a late or skipped run still sends. "Today" is the date in the account's time
   zone. The run claims the account by writing that date to `notifiedOn` with a
@@ -281,7 +323,8 @@ phone's time zone. An hourly job, a few minutes past each hour, calls
   date changes and tomorrow's episodes count as aired. They wait for the next
   day's alert.
 - **The time zone** is an IANA name (`Europe/Paris`, never an offset, so clock
-  changes are handled). The app sends it when it registers the device and again
+  changes are handled; Node's `Intl` accepts offsets, so the service refuses them
+  itself). The app sends it when it registers the device and again
   whenever it changes. The service rejects a name `Intl.DateTimeFormat` doesn't
   accept, and an hour that isn't a whole number from 0 to 23.
 - **Changing the hour** takes effect the same day if that day's alert hasn't gone
@@ -306,7 +349,11 @@ covering two dates claims both. Inserting the `pending` row is the claim: a seco
 unique constraint and skips it. The row becomes `sent` once APNs accepts the
 notification for at least one device, or `failed` otherwise. The next day's run
 takes over `failed` rows, and `pending` ones over an hour old, with a
-conditional update.
+conditional update. A run stops starting things after 40 seconds: accounts it
+hasn't begun are still due an hour later.
+
+Without all four `APNS_*` variables, or with a key that can't be read, the route
+stops before claiming anything, so nobody's day or announcement is used up.
 
 Marking the row as done before sending, as this doc first had it, loses the
 notification whenever APNs fails. This way round the worst case is a crash
@@ -327,8 +374,11 @@ better mistake.
   sandbox.** The app reports which it is, and each token is sent to its own
   host. Getting this wrong fails silently: APNs accepts nothing and the phone
   stays quiet.
-- Payload: `thread-id` per show (iOS groups a show's notifications) and the
-  show or movie id. The copy says "new today", since TMDB gives no time of day.
+- Apple keeps trying for a day, so a phone that was off overnight still gets it.
+- Payload: `thread-id` per show (iOS groups a show's notifications), and the
+  title's `kind` and `id`. `PushPayload` in `lib/api/types.ts`, with the
+  `push-*.json` fixtures for the Swift tests to decode. The body reads "New today:
+  S01E02 · Part 2" or, for a movie, "New today: digital release". The copy says "new today", since TMDB gives no time of day.
   No spoilers: the episode title is shown, not the synopsis.
 - The server picks the category. `EPISODE` carries the episode id and the
   actions `MARK_WATCHED` (background) and `OPEN` (foreground), and is used only
@@ -446,8 +496,8 @@ additive, migrated on Turso before the merge that uses them.
    swipe and back gestures are tried.
 4. **Parity**: write endpoints and the screens in the scope's list, except push.
 5. **Paid membership, TestFlight, push**: a TestFlight build first, then the
-   migrations, the notify query, sender, hourly schedule, notification
-   actions, preferences UI.
+   migrations, the notify query and the sender (these three are done), the hourly
+   schedule, notification actions, preferences UI.
 6. **Polish**: haptics, empty states, accessibility pass, app icon (done, but for
    trying them on the phone with VoiceOver and the largest text). A week of daily
    use against the success criteria.
@@ -473,7 +523,11 @@ here should live only in a conversation.
 - **Settled, not to be reopened**: the scope doc's "Decisions made" and "Decisions
   from the review".
 - **To confirm on a phone**: the scope doc's "Choices made while drawing".
-- **To check before building on it**: Vercel Schedules on the free plan (section 3).
+- **Phase 5's server work is done** (section 3), tested against a stand-in for
+  Apple's server and never against Apple. Left: the hourly schedule, whose snippet
+  and the one thing to check first are under "Scheduling"; the app's half
+  (permission, registering at launch, the two categories, the preferences screen);
+  and the four `APNS_*` variables.
 - **Only the owner can do these**: apply migrations on Turso before the merge that
   needs them, build and install from Xcode, and everything in section 5.
 

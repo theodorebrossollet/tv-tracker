@@ -31,7 +31,7 @@ export interface ActionResult {
  * - `not_found`: the thing named isn't there, or isn't the caller's
  * - `not_allowed`: well-formed, but the current state rules it out
  * - `limited`: a cap or a cooldown
- * - `upstream`: TMDB failed
+ * - `upstream`: TMDB failed, or Apple for a test notification
  * - `updating`: the database is behind the code
  * - `unexpected`: anything else
  */
