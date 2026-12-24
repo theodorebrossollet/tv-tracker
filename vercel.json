@@ -5,5 +5,12 @@
       "path": "/api/cron/refresh-episodes",
       "schedule": "0 6 * * *"
     }
-  ]
+  ],
+  "schedules": {
+    "notify": {
+      "schedule": "7 * * * *",
+      "path": "/api/cron/notify",
+      "requestMethod": "GET"
+    }
+  }
 }

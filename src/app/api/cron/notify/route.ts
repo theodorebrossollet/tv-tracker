@@ -3,9 +3,9 @@ import { isCronRequest } from "@/lib/cron";
 import { describeError, logger } from "@/lib/logger";
 import { sendDueNotifications } from "@/lib/services/notify";
 
-// Sends the iPhone app's daily notifications. Meant to be called every hour,
-// since each account picks its own; calling it more or less often is harmless.
-// Nothing calls it yet: see "Scheduling" in docs/technical-design-ios.md.
+// Sends the iPhone app's daily notifications. Called every hour (`schedules` in
+// vercel.json), since each account picks its own; calling it more or less often
+// is harmless.
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
