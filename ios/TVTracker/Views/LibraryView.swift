@@ -10,6 +10,7 @@ struct LibraryView<Profile: View>: View {
     /// Full rows of three posters. The web shows ten at a time.
     private static var pageSize: Int { 30 }
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.dynamicTypeSize) private var typeSize
     @AppStorage("libraryLayout") private var layout = TitleLayout.posters
     @State private var kind = LibraryKind.shows
     @State private var tab = LibraryTab.watchlist
@@ -59,15 +60,18 @@ struct LibraryView<Profile: View>: View {
 
     private var choices: some View {
         HStack(spacing: 8) {
-            ForEach(LibraryKind.allCases) { choice in
-                Chip(text: choice.rawValue, selected: choice == kind) { kind = choice }
+            ChipRow {
+                ForEach(LibraryKind.allCases) { choice in
+                    Chip(text: choice.rawValue, selected: choice == kind) { kind = choice }
+                }
             }
-            Spacer(minLength: 0)
+            .frame(maxWidth: .infinity, alignment: .leading)
             Button {
                 layout = layout.other
             } label: {
                 Image(systemName: layout.other.symbol)
                     .font(.subheadline.weight(.semibold))
+                    .symbolStaysInside()
                     .frame(width: 36, height: 36)
                     .background(Theme.surface, in: .circle)
                     .frame(width: 44, height: 44)
@@ -87,7 +91,7 @@ struct LibraryView<Profile: View>: View {
                 title: tab == .watchlist ? "Watchlist is empty" : "Nothing archived yet",
                 detail: emptyDetail)
         } else {
-            LazyVGrid(columns: layout.columns, spacing: layout.spacing) {
+            LazyVGrid(columns: layout.columns(typeSize), spacing: layout.spacing) {
                 ForEach(sections) { section in
                     let limit = limits[section.id] ?? Self.pageSize
                     Section {
@@ -165,7 +169,7 @@ private struct TitleRow: View {
                 .font(.caption)
                 .foregroundStyle(Theme.muted)
             }
-            .lineLimit(1)
+            .lineLimitUnlessLarge(1)
             Spacer(minLength: 0)
         }
         .padding(10)

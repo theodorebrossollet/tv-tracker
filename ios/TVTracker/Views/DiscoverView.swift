@@ -24,7 +24,7 @@ struct DiscoverView<Profile: View>: View {
                 }
             }
             .padding(.top, 12)
-            HStack(spacing: 8) {
+            ChipRow {
                 ForEach(DeckFilters.Kind.allCases) { kind in
                     Chip(text: kind.rawValue, selected: kind == deck.filters.kind) { deck.show(kind) }
                 }
@@ -45,6 +45,11 @@ struct DiscoverView<Profile: View>: View {
         .padding(.horizontal, 16)
         // The card has to fit the screen, so its text stops growing here.
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+        .safeAreaInset(edge: .bottom) {
+            if deck.cards?.isEmpty == false, let failure = deck.failure {
+                StaleNotice(failure: failure)
+            }
+        }
         .background(Theme.background)
         .toolbar(.hidden, for: .navigationBar)
         .task(id: Visit(filters: deck.filters, phase: scenePhase)) {
@@ -72,6 +77,9 @@ struct DiscoverView<Profile: View>: View {
                 pile(cards)
             } else if deck.isLoading {
                 ProgressView()
+            } else if let failure = deck.failure {
+                // There may be more, but they couldn't be asked for.
+                LoadFailure(failure: failure) { await deck.load() }
             } else if deck.hasPassed || deck.screen?.cards.isEmpty == false {
                 message("You’ve seen them all") {
                     PillButton(text: "Refresh", isMain: true) { deck.reshuffle() }
@@ -158,7 +166,7 @@ private struct DeckCardView: View {
     let choose: @MainActor (DeckChoice) async -> Bool
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @GestureState(resetTransaction: Transaction(animation: .snappy)) private var drag: CGFloat = 0
+    @GestureState(resetTransaction: Transaction(animation: .snappy)) private var drag = CGSize.zero
     /// Where it was thrown, until the choice is saved. It comes back if it isn't.
     @State private var thrown: DeckChoice?
 
@@ -182,7 +190,10 @@ private struct DeckCardView: View {
         .scaleEffect(isOnTop ? 1 : 0.93, anchor: .top)
         .opacity(thrown == nil ? 1 : 0)
         .animation(.snappy, value: thrown)
-        .animation(.snappy, value: isOnTop)
+        .animation(reduceMotion ? nil : .snappy, value: isOnTop)
+        .sensoryFeedback(trigger: DeckChoice(across: drag.width, down: drag.height)) { old, new in
+            DeckChoice.isReached(from: old, to: new) ? .selection : nil
+        }
         .allowsHitTesting(isOnTop)
         .accessibilityHidden(!isOnTop)
         .task { await details.loadIfOld() }
@@ -192,14 +203,14 @@ private struct DeckCardView: View {
         switch thrown {
         case .no: reduceMotion ? 0 : -500
         case .yes, .watched: reduceMotion ? 0 : 500
-        case nil: drag
+        case nil: drag.width
         }
     }
 
     private var swipe: some Gesture {
         // Measured on the screen, because the card itself moves.
         DragGesture(minimumDistance: 10, coordinateSpace: .global)
-            .updating($drag) { value, drag, _ in drag = value.translation.width }
+            .updating($drag) { value, drag, _ in drag = value.translation }
             .onEnded { value in
                 if let choice = DeckChoice(
                     across: value.translation.width, down: value.translation.height)
@@ -246,6 +257,8 @@ private struct DeckCardView: View {
                 .font(.episodeTitle)
                 .lineLimit(2)
             Text(card.detail(runtime: details.screen?.runtime))
+                .accessibilityLabel(
+                    card.detail(runtime: details.screen?.runtime).replacing(" ★ ", with: ", "))
                 .font(.footnote)
                 .monospacedDigit()
                 .foregroundStyle(Theme.muted)

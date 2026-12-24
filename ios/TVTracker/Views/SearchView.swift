@@ -10,7 +10,7 @@ struct SearchView: View {
 
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                HStack(spacing: 8) {
+                ChipRow {
                     ForEach(TitleSearch.Filter.allCases) { filter in
                         Chip(text: filter.rawValue, selected: filter == search.filter) {
                             search.filter = filter
@@ -69,7 +69,7 @@ struct SearchView: View {
                 Label(text, systemImage: "clock")
                     .font(.subheadline)
                     .foregroundStyle(Theme.muted)
-                    .lineLimit(1)
+                    .lineLimitUnlessLarge(1)
                     .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                     .padding(.horizontal, 16)
             }
@@ -126,7 +126,7 @@ struct ResultLabel: View {
             VStack(alignment: .leading, spacing: 3) {
                 Text(result.title)
                     .font(.callout.weight(.semibold))
-                    .lineLimit(2)
+                    .lineLimitUnlessLarge(2)
                 Text(result.detail)
                     .font(.footnote)
                     .monospacedDigit()
@@ -145,6 +145,7 @@ struct AddedMark: View {
     var body: some View {
         Image(systemName: isAdded ? "checkmark" : "plus")
             .font(.callout.weight(.semibold))
+            .symbolStaysInside()
             .foregroundStyle(isAdded ? Theme.onAccent : Theme.foreground)
             .frame(width: 44, height: 44)
             .background(isAdded ? Theme.accent : plain, in: .circle)
@@ -164,7 +165,7 @@ private struct ResultRow: View {
     var body: some View {
         HStack(spacing: 8) {
             RowButton(action: open) {
-                HStack(spacing: 12) {
+                StackedWhenLarge(spacing: 12) {
                     ResultLabel(result: result)
                     Spacer(minLength: 0)
                     if let status, !canToggle {

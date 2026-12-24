@@ -20,14 +20,14 @@ struct StatusPill: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 7) {
-                Text(label).lineLimit(1)
+                Text(label).lineLimitUnlessLarge(1)
                 Image(systemName: "chevron.down").font(.caption.weight(.bold))
             }
             .font(.subheadline.weight(.semibold))
             .foregroundStyle(Theme.onAccent)
             .padding(.horizontal, 16)
             .frame(minHeight: 44)
-            .background(Theme.accent, in: .capsule)
+            .pillBackground(Theme.accent)
             .contentShape(.capsule)
         }
         .buttonStyle(.plain)
@@ -80,10 +80,14 @@ private struct StatusRow: View {
     let text: StatusText
     let isCurrent: Bool
 
+    /// Muted falls under 4.5:1 on the current one's lighter background.
+    private var quiet: Color { isCurrent ? Theme.foreground.opacity(0.85) : Theme.muted }
+
     var body: some View {
         HStack(spacing: 12) {
             Image(systemName: text.symbol)
                 .font(.subheadline.weight(.semibold))
+                .symbolStaysInside()
                 .foregroundStyle(isCurrent ? Theme.onAccent : Theme.foreground)
                 .frame(width: 34, height: 34)
                 .background(isCurrent ? Theme.accent : Theme.surface, in: .rect(cornerRadius: 11))
@@ -92,13 +96,13 @@ private struct StatusRow: View {
                 Text(text.label).font(.subheadline.weight(.medium))
                 Text(text.hint)
                     .font(.caption)
-                    .foregroundStyle(Theme.muted)
+                    .foregroundStyle(quiet)
             }
             Spacer(minLength: 0)
             if isCurrent {
                 Text("Now")
                     .font(.caption)
-                    .foregroundStyle(Theme.muted)
+                    .foregroundStyle(quiet)
             }
         }
         .padding(.horizontal, 10)

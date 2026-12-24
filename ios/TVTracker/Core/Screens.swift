@@ -130,7 +130,12 @@ final class Screens {
     private(set) var testAnswer: String?
     private(set) var isTesting = false
     /// Why the last change wasn't saved, until it has been read.
-    var refusal: Refusal?
+    var refusal: Refusal? {
+        // Each change clears it first, so one that fails is felt once, however
+        // often it is reworded.
+        didSet { if oldValue == nil, refusal != nil { feeling.feel(.refusal) } }
+    }
+    private(set) var feeling = Feeling()
     /// A sheet covers the alert that says `refusal`, so it says it itself.
     var sheetIsOpen = false
     /// The episode a swipe just marked, while an Undo is on offer.
@@ -274,6 +279,7 @@ final class Screens {
     func mark(_ episodeId: String, watched: Bool, canUndo: Bool = false) async -> Bool {
         guard marking[episodeId] == nil else { return true }
         marking[episodeId] = watched
+        feeling.feel(.tick)
         undoable = nil
         refusal = nil
         var show = shows.values.first { store in
@@ -315,6 +321,7 @@ final class Screens {
     func change(_ showId: String, _ change: ShowChange) async -> Bool {
         guard changing[showId] == nil else { return false }
         changing[showId] = change
+        if change.isFelt { feeling.feel(.tick) }
         defer { changing[showId] = nil }
 
         let page = show(showId)
@@ -331,6 +338,7 @@ final class Screens {
     func changeMovie(_ movieId: String, _ change: MovieChange) async -> Bool {
         guard changingMovies[movieId] == nil else { return false }
         changingMovies[movieId] = change
+        if change.isFelt { feeling.feel(.tick) }
         defer { changingMovies[movieId] = nil }
 
         let page = movie(movieId)
@@ -398,6 +406,7 @@ final class Screens {
     func tick(_ item: ListItem, on listId: String) async {
         guard ticking[item.itemId] == nil else { return }
         ticking[item.itemId] = !item.ticked
+        feeling.feel(.tick)
         defer { ticking[item.itemId] = nil }
         _ = await save(
             ChangeRequest(
@@ -489,6 +498,7 @@ final class Screens {
     func choose(_ choice: DeckChoice, _ card: DeckCard) async -> Bool {
         guard choosing == nil else { return false }
         choosing = card.key
+        feeling.feel(.choice)
         defer { choosing = nil }
 
         // An own title is on the watchlist already, and stays there: yes is for

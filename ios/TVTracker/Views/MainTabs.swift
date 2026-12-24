@@ -132,6 +132,15 @@ private struct MainTabs: View {
         } message: {
             Text(screens.refusal?.message ?? "")
         }
+        // Here once for every tab and sheet: on each screen, those left open in other
+        // tabs would answer too.
+        .sensoryFeedback(trigger: screens.feeling) { _, feeling in
+            switch feeling.kind {
+            case .tick: .impact(weight: .light)
+            case .choice: .impact(weight: .medium)
+            case .refusal: .error
+            }
+        }
         .onChange(of: scenePhase, initial: true) {
             guard scenePhase == .active else { return }
             Task { await screens.watching.loadIfOld() }
@@ -186,5 +195,6 @@ private struct AvatarButton: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Profile")
+        .accessibilityShowsLargeContentViewer { Label("Profile", systemImage: "person") }
     }
 }

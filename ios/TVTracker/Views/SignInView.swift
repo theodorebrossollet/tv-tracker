@@ -54,6 +54,7 @@ struct SignInView: View {
                     Text(message)
                         .font(.subheadline)
                         .foregroundStyle(Theme.danger)
+                        .isAnnounced(message)
                 }
 
                 Button(action: submit) {
@@ -80,6 +81,7 @@ struct SignInView: View {
             .padding(.top, 72)
         }
         .scrollDismissesKeyboard(.interactively)
+        .sensoryFeedback(trigger: error) { _, error in error == nil ? nil : .error }
         .scrollBounceBehavior(.basedOnSize)
     }
 

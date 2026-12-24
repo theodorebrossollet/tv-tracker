@@ -207,6 +207,24 @@ extension ServerTests {
             #expect(screens.watching.screen != nil)
         }
 
+        @Test func aFailureFromBeforeAChangeIsTriedAgain() async throws {
+            let show = try page(season: 1)
+            FakeServer.answer = { _ in
+                guard FakeServer.requests.count == 1 else { return (200, show) }
+                Thread.sleep(forTimeInterval: 0.3)
+                throw URLError(.timedOut)
+            }
+            let store = screens.show("100")
+            let load = Task { await store.load() }
+            try await Task.sleep(for: .milliseconds(100))
+            await store.ask(for: .season(1))
+            await load.value
+
+            #expect(asked == ["GET shows/100", "GET shows/100?season=1"])
+            #expect(store.failure == nil)
+            #expect(store.screen?.season?.seasonNumber == 1)
+        }
+
         // MARK: Changes from a show's page
 
         /// The fixture's show as another season, with another status.

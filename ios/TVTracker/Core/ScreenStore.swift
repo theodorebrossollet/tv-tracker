@@ -100,21 +100,24 @@ final class ScreenStore<Screen: Decodable & Sendable> {
 
     private func fetch() async {
         defer { running = nil }
-        do {
-            var asked: Int
-            var answer: Screen
-            repeat {
-                asked = updates
-                answer = try await session.load(
+        while true {
+            let asked = updates
+            do {
+                let answer: Screen = try await session.load(
                     path, query: [query].compactMap { $0 }, copy: query == home ? copy : nil)
-            } while asked != updates
-            screen = answer
-            loadedAt = .now
-            failure = nil
-        } catch let error as APIError {
-            failure = error
-        } catch {
-            // Cancelled, or signed out: nothing to say on this screen.
+                if asked != updates { continue }
+                screen = answer
+                loadedAt = .now
+                failure = nil
+            } catch let error as APIError {
+                // Whoever changed or picked something since is waiting for this load
+                // too, and theirs hasn't been tried.
+                if asked != updates { continue }
+                failure = error
+            } catch {
+                // Cancelled, or signed out: nothing to say on this screen.
+            }
+            return
         }
     }
 
