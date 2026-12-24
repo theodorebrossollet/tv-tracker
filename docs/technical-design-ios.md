@@ -219,7 +219,7 @@ on one side fails a test on the other.
 Needs the paid Apple Developer Program, so it is the last feature built. The
 server half exists: `lib/services/notify.ts` (the daily run), `lib/push.ts` (the
 wording), `lib/apns.ts` (sending), `lib/services/notifications.ts` (preferences,
-phones, the test). It does nothing until there is an Apple key and a schedule.
+phones, the test). It does nothing until there is an Apple key.
 The app's half exists too: `Core/Push.swift` (permission, registering, acting on a
 notification), `Views/PushPhone.swift` (iOS's side of it) and
 `Views/NotificationsView.swift`. `PUSH` in `ios/Config` turns it on, and is `NO`
@@ -293,31 +293,16 @@ phone's time zone. An hourly job, a few minutes past each hour, calls
   only once a day, but Schedules, their replacement, may run every 15 minutes,
   starting within a 15-minute window. So an hourly run costs nothing extra, and
   the picker offers whole hours only. The daily refresh stays a cron job.
-- **It is not declared yet.** Checked on 24 December 2026, against search results
-  quoting Vercel's docs and the types in its `@vercel/config` package: Schedules
-  is a public beta on every plan, and a schedule with a `path` sends
-  `Authorization: Bearer $CRON_SECRET` as a cron job does. But the README of
-  Vercel's own `@vercel/schedules` package says deploying one **fails** unless
-  Schedules is enabled for the team, and only the owner can see whether it is.
-  `vercel.json` is read by every deployment, so this goes in alone, on a branch,
-  and is merged only once its preview has deployed:
-
-  ```json
-  "schedules": {
-    "notify": {
-      "schedule": "7 * * * *",
-      "path": "/api/cron/notify",
-      "requestMethod": "GET"
-    }
-  }
-  ```
-
-  Beside `crons`, which stays. `requestMethod` matters: without it Vercel sends
-  `POST`, which the route doesn't answer. Nothing is lost by waiting, because no
-  phone can register before the app's half exists. If it can't be enabled, fall
-  back to one fixed evening run with `crons`, leave the picker out, and have the
-  run ignore `notifyHour`: one call a day before someone's hour would never send
-  them anything.
+- **It is `schedules` in `vercel.json`**, beside `crons`, which stays.
+  `requestMethod` matters: without it Vercel sends `POST`, which the route doesn't
+  answer. It sends `Authorization: Bearer $CRON_SECRET`, as a cron job does.
+  Schedules is a beta, and the README of Vercel's own `@vercel/schedules` package
+  says deploying one fails unless it is enabled for the team, so it went in alone.
+  The preview deployed on 24 December 2026. That the calls arrive every hour can
+  only be seen in production: look for `cron.notify` in the logs. If they stop, or
+  a deployment fails over it, fall back to one fixed evening run with `crons`, leave
+  the picker out, and have the run ignore `notifyHour`: one call a day before
+  someone's hour would never send them anything.
 - **"Is it past their hour, and not done today?"**, never "is it their hour?", so
   a late or skipped run still sends. "Today" is the date in the account's time
   zone. The run claims the account by writing that date to `notifiedOn` with a
@@ -503,8 +488,8 @@ additive, migrated on Turso before the merge that uses them.
    swipe and back gestures are tried.
 4. **Parity**: write endpoints and the screens in the scope's list, except push.
 5. **Paid membership, TestFlight, push**: a TestFlight build first, then the
-   migrations, the notify query and the sender (these three are done), the hourly
-   schedule, notification actions, preferences UI (these two are done).
+   migrations, the notify query, the sender, the hourly
+   schedule, notification actions, preferences UI (all done but for the first).
 6. **Polish**: haptics, empty states, accessibility pass, app icon (done, but for
    trying them on the phone with VoiceOver and the largest text). A week of daily
    use against the success criteria.
@@ -531,9 +516,9 @@ here should live only in a conversation.
   from the review".
 - **To confirm on a phone**: the scope doc's "Choices made while drawing".
 - **Phase 5's server work is done** (section 3), tested against a stand-in for
-  Apple's server and never against Apple. Left: the hourly schedule, whose snippet
-  and the one thing to check first are under "Scheduling"; the paid program
-  (section 5); and the four `APNS_*` variables. The app's half is written and has
+  Apple's server and never against Apple. Left: seeing the hourly schedule
+  run in production ("Scheduling"), the paid program (section 5) and the four
+  `APNS_*` variables. The app's half is written and has
   never run on a phone.
 - **Only the owner can do these**: apply migrations on Turso before the merge that
   needs them, build and install from Xcode, and everything in section 5.
