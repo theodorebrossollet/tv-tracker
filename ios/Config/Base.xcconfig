@@ -4,8 +4,15 @@
 APP_BUNDLE_ID = com.example.tvtracker.dev
 API_HOST =
 DEVELOPMENT_TEAM =
+// YES needs the paid Apple Developer Program: a free team can't sign an app that
+// asks for notifications.
+PUSH = NO
 
 #include? "Local.xcconfig"
+
+APP_ENTITLEMENTS_NO =
+APP_ENTITLEMENTS_YES = Config/Push.entitlements
+APP_ENTITLEMENTS = $(APP_ENTITLEMENTS_$(PUSH))
 
 CODE_SIGN_STYLE = Automatic
 IPHONEOS_DEPLOYMENT_TARGET = 26.0

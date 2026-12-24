@@ -2,9 +2,29 @@ import SwiftUI
 
 @main
 struct TVTrackerApp: App {
-    /// Nil until `ios/setup.sh` has said where the site is.
-    @State private var session = Self.siteURL.map {
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var delegate
+
+    /// Nil until `ios/setup.sh` has said where the site is. Not the view's own,
+    /// because "Mark watched" on a notification needs it with no view there.
+    private static let session = siteURL.map {
         Session(client: APIClient(baseURL: $0), tokens: Keychain(), cache: .standard)
+    }
+
+    static let push = session.map {
+        Push(
+            session: $0, phone: ThisPhone(),
+            isAvailable: Bundle.main.object(forInfoDictionaryKey: "PushEnabled") as? String == "YES",
+            environment: environment)
+    }
+
+    /// Which of Apple's servers this build's token is for. The wrong one fails
+    /// silently.
+    private static var environment: String {
+        #if DEBUG
+            "sandbox"
+        #else
+            "production"
+        #endif
     }
 
     @State private var lock = AppLock(owner: PhoneOwner())
@@ -12,10 +32,10 @@ struct TVTrackerApp: App {
     var body: some Scene {
         WindowGroup {
             Group {
-                if let session, let site = Self.siteURL {
+                if let session = Self.session, let push = Self.push, let site = Self.siteURL {
                     if let token = session.token {
                         // A new sign-in starts every screen afresh.
-                        SignedInView(session: session, lock: lock).id(token)
+                        SignedInView(session: session, lock: lock, push: push).id(token)
                     } else {
                         SignInView(session: session, site: site)
                     }
@@ -28,8 +48,10 @@ struct TVTrackerApp: App {
                 }
             }
             // The choice goes with the account, and a password was enough to sign in.
-            .onChange(of: session?.token) { _, token in
-                if token == nil { lock.turnOff() }
+            .onChange(of: Self.session?.token) { _, token in
+                guard token == nil else { return }
+                lock.turnOff()
+                Self.push?.signedOut()
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Theme.background)

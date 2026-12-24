@@ -25,6 +25,13 @@ enum Format {
         number.formatted(.number.locale(Locale(identifier: "en_GB")))
     }
 
+    /// An hour of the day, 0 to 23, the way the phone writes times: "18:00" or
+    /// "6:00 PM".
+    static func hour(_ hour: Int, locale: Locale = .autoupdatingCurrent) -> String {
+        Date(timeIntervalSince1970: Double(hour) * 3600).formatted(
+            Date.FormatStyle(locale: locale, timeZone: .gmt).hour().minute())
+    }
+
     /// A moment as "Mar 2026", in UTC as on the web.
     static func month(_ moment: Date) -> String {
         moment.formatted(

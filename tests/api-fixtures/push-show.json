@@ -1,0 +1,13 @@
+{
+  "aps": {
+    "alert": {
+      "title": "Paper Garden",
+      "body": "New on 21 Dec and today: S02E01–E03 · 3 episodes"
+    },
+    "sound": "default",
+    "thread-id": "show-300",
+    "category": "TITLE"
+  },
+  "kind": "show",
+  "id": "300"
+}
