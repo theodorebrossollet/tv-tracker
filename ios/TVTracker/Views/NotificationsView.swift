@@ -119,7 +119,7 @@ struct NotificationsView: View {
                 ForEach(0..<24, id: \.self) { Text(Format.hour($0)).tag($0) }
             }
         } label: {
-            HStack(spacing: 12) {
+            StackedWhenLarge(spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Alert time").font(.subheadline.weight(.medium))
                     Text("In your phone's time zone").font(.caption).foregroundStyle(Theme.muted)
