@@ -292,6 +292,17 @@ describe("when", () => {
     expect(await notifiedOn()).toBeNull();
   });
 
+  it("goes to the account's own phones, and not to one whose session lapsed", async () => {
+    await addSession(ME, "lapsed", -1000);
+    await prisma.deviceToken.create({
+      data: { userId: ME, sessionId: sha256("lapsed"), token: "bb".repeat(32), environment: "sandbox" },
+    });
+    await addAccount("other", { notifyEnabled: false }, "cc".repeat(32));
+
+    await run();
+    expect(sent.map(({ token }) => token)).toEqual([TOKEN]);
+  });
+
   it("starts nothing past the deadline, and leaves the account due", async () => {
     expect(await run(NOW, NOW.getTime() - 1)).toMatchObject({ accounts: 0, deadlineHit: true });
     expect(await notifiedOn()).toBeNull();
