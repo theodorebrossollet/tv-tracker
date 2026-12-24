@@ -12,10 +12,11 @@ enum TitleLayout: String {
 
     var spacing: CGFloat { self == .posters ? 14 : 8 }
 
-    var columns: [GridItem] {
-        Array(
+    func columns(_ typeSize: DynamicTypeSize) -> [GridItem] {
+        let posters = typeSize.isAccessibilitySize ? 2 : 3
+        return Array(
             repeating: GridItem(.flexible(), spacing: 10, alignment: .top),
-            count: self == .posters ? 3 : 1)
+            count: self == .posters ? posters : 1)
     }
 }
 
@@ -28,6 +29,7 @@ extension LibraryTitle {
     var spokenDetail: String {
         [isDone ? "Done" : nil, detail, rating.map { "Rated \($0.dropFirst(2))" }]
             .compactMap { $0 }
+            .filter { !$0.isEmpty }
             .joined(separator: ", ")
     }
 }
@@ -45,6 +47,7 @@ struct PosterCell: View {
                     if title.isDone {
                         Image(systemName: "checkmark")
                             .font(.caption2.weight(.bold))
+                            .symbolStaysInside()
                             .foregroundStyle(Theme.onAccent)
                             .frame(width: 22, height: 22)
                             .background(Theme.accent, in: .circle)
@@ -66,7 +69,7 @@ struct PosterCell: View {
             Text(title.name)
                 .font(.caption.weight(.medium))
                 .foregroundStyle(isQuiet ? Theme.muted : Theme.foreground)
-                .lineLimit(1)
+                .lineLimitUnlessLarge(1)
         }
     }
 }

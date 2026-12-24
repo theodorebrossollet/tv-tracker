@@ -10,6 +10,8 @@ struct MovieView: View {
     @State private var showsStatus = false
     @State private var showsLists = false
     @State private var confirmsWatchingAgain = false
+    /// The country last asked for, which may not be here yet.
+    @State private var pickedCountry: String?
 
     init(id: String, screens: Screens) {
         self.screens = screens
@@ -52,6 +54,9 @@ struct MovieView: View {
                     screens: screens)
             }
         }
+        .feelsChanges(screens)
+        // The answer may be another country, if TMDB dropped this one.
+        .onChange(of: extras.loadedAt) { pickedCountry = nil }
         .task(id: scenePhase) {
             guard scenePhase == .active else { return }
             async let movie: Void = store.loadIfOld()
@@ -109,7 +114,7 @@ struct MovieView: View {
             _ = await (movie, more)
         }
         .safeAreaInset(edge: .bottom) {
-            if let failure = store.failure { StaleNotice(failure: failure) }
+            if let failure = store.failure ?? extrasStaleness { StaleNotice(failure: failure) }
         }
         .alert("Log a new watch?", isPresented: $confirmsWatchingAgain) {
             Button("Cancel", role: .cancel) {}
@@ -117,6 +122,14 @@ struct MovieView: View {
         } message: {
             Text(Self.kept(movie))
         }
+    }
+
+    /// Why what comes with the movie is old. With nothing to show, or another
+    /// country asked for, it says so in its place.
+    private var extrasStaleness: APIError? {
+        guard let screen = extras.screen, screen.watch?.isShowing(pickedCountry) ?? true
+        else { return nil }
+        return extras.failure
     }
 
     /// What "Watch again" does, in the web's words.
@@ -136,7 +149,7 @@ struct MovieView: View {
     }
 
     private func actions(_ movie: MovieResponse) -> some View {
-        HStack(spacing: 8) {
+        StackedWhenLarge(spacing: 8) {
             if movie.status == nil {
                 PillButton(text: "Add to watchlist", isMain: true) { set(.status(.watchlist)) }
                     .disabled(isBusy)
@@ -163,7 +176,7 @@ struct MovieView: View {
     @ViewBuilder
     private func whereToWatch(_ options: WatchOptionsResponse?) -> some View {
         if let options {
-            WatchPart(options: options, store: extras, topPadding: 20)
+            WatchPart(options: options, store: extras, topPadding: 20, picked: $pickedCountry)
         } else {
             EmptyNote(title: "Couldn't load where to watch", detail: "Pull down to try again.")
         }
@@ -205,25 +218,29 @@ struct MovieView: View {
 private struct PastWatches: View {
     let watches: [PastWatch]
 
+    private func line(_ watch: PastWatch) -> String {
+        [Format.day(watch.watchedAt), watch.rating.map { "★ \($0)" }]
+            .compactMap { $0 }
+            .joined(separator: " · ")
+    }
+
     var body: some View {
         SectionTitle("Past watches")
         ForEach(watches) { watch in
-            Text(
-                [Format.day(watch.watchedAt), watch.rating.map { "★ \($0)" }]
-                    .compactMap { $0 }
-                    .joined(separator: " · ")
-            )
-            .font(.footnote)
-            .monospacedDigit()
-            .foregroundStyle(Theme.muted)
-            .padding(.horizontal, 16)
-            .padding(.vertical, 4)
+            Text(line(watch))
+                .accessibilityLabel(Format.spoken(line(watch)))
+                .font(.footnote)
+                .monospacedDigit()
+                .foregroundStyle(Theme.muted)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 4)
         }
     }
 }
 
 private struct CastRow: View {
     let cast: [CastMember]
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         ScrollView(.horizontal) {
@@ -241,9 +258,9 @@ private struct CastRow: View {
                                 .foregroundStyle(Theme.muted)
                         }
                     }
-                    .lineLimit(2)
+                    .lineLimitUnlessLarge(2)
                     .multilineTextAlignment(.center)
-                    .frame(width: 80)
+                    .frame(width: typeSize.isAccessibilitySize ? 180 : 80)
                     .accessibilityElement(children: .combine)
                 }
             }
@@ -263,6 +280,7 @@ private struct CastRow: View {
                 .overlay {
                     Text(Format.initials(person.name))
                         .font(.subheadline)
+                        .symbolStaysInside()
                         .foregroundStyle(Theme.muted)
                 }
                 .accessibilityHidden(true)

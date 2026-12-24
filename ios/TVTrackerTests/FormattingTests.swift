@@ -61,6 +61,11 @@ struct FormattingTests {
         #expect(Format.average(7.04) == "7.0")
     }
 
+    @Test func theStarIsSpokenAsAWord() {
+        #expect(Format.spoken("S1 · E2 · ★ 9") == "S1 · E2 · rated 9")
+        #expect(Format.spoken("Up next") == "Up next")
+    }
+
     /// A moment is on the phone's own calendar day, unlike an air date.
     @Test func momentsAreLocal() throws {
         let late = try Date("2026-10-01T22:30:00.000Z", strategy: .iso8601WithMilliseconds)

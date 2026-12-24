@@ -128,7 +128,7 @@ struct ListPicker: View {
             HStack(spacing: 12) {
                 Text(list.name)
                     .font(.callout.weight(.medium))
-                    .lineLimit(1)
+                    .lineLimitUnlessLarge(1)
                 Spacer(minLength: 0)
                 Image(systemName: isListed ? "checkmark.circle.fill" : "circle")
                     .font(.title2)
@@ -173,6 +173,8 @@ struct AddTitlesSheet: View {
                 Spacer(minLength: 0)
                 PillButton(text: "Done", isMain: true) { dismiss() }
             }
+            // It doesn't scroll, and has to leave room for the results.
+            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
             field
             RefusalText(screens: screens)
             ScrollView {
@@ -215,6 +217,7 @@ struct AddTitlesSheet: View {
                 } label: {
                     Image(systemName: "xmark.circle.fill")
                         .foregroundStyle(Theme.muted)
+                        .symbolStaysInside()
                         .frame(width: 44, height: 44)
                         .contentShape(.rect)
                 }

@@ -16,6 +16,7 @@ struct ListView: View {
     private let open: @MainActor (TitleLink) -> Void
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
     @AppStorage("listLayout") private var layout = TitleLayout.rows
     @State private var sheet: Sheet?
     @State private var confirmsDeleting = false
@@ -40,6 +41,7 @@ struct ListView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Theme.background)
+        .feelsChanges(screens)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button("Show as \(layout.other.rawValue)", systemImage: layout.other.symbol) {
@@ -102,7 +104,7 @@ struct ListView: View {
     private func content(_ list: ListResponse) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 4) {
-                HStack(spacing: 12) {
+                StackedWhenLarge(spacing: 12) {
                     Text(list.name)
                         .font(.screenTitle)
                         .accessibilityAddTraits(.isHeader)
@@ -124,7 +126,7 @@ struct ListView: View {
                     title: "Nothing here yet",
                     detail: "Search for shows and movies to put in this list.")
             } else {
-                LazyVGrid(columns: layout.columns, spacing: layout.spacing) {
+                LazyVGrid(columns: layout.columns(typeSize), spacing: layout.spacing) {
                     items(list.toWatch, of: list, isWatched: false)
                     if !list.watched.isEmpty {
                         Section {
@@ -196,7 +198,7 @@ private struct ItemRow: View {
     }
 
     var body: some View {
-        HStack(spacing: 0) {
+        StackedWhenLarge(spacing: 0) {
             RowButton(action: open) {
                 HStack(spacing: 12) {
                     Artwork(url: item.posterUrl)
@@ -216,34 +218,14 @@ private struct ItemRow: View {
                         .monospacedDigit()
                         .foregroundStyle(Theme.muted)
                     }
-                    .lineLimit(2)
+                    .lineLimitUnlessLarge(2)
                     Spacer(minLength: 0)
                 }
             }
-            if list.trackSeparately {
-                CheckButton(checked: screens.isTicked(item)) {
-                    Task { await screens.tick(item, on: list.id) }
-                }
-                .disabled(screens.ticking[item.itemId] != nil)
-                .accessibilityLabel("\(item.title) watched together")
-                .accessibilityAddTraits(screens.isTicked(item) ? .isSelected : [])
-            }
-            Menu {
-                if canMarkWatched {
-                    Button("Mark watched", systemImage: "checkmark") {
-                        Task { _ = await screens.changeMovie(item.id, .status(.watched)) }
-                    }
-                }
-                Button("Remove from list", systemImage: "minus.circle", role: .destructive) {
-                    Task { _ = await screens.setListed(item.key, on: list.id, itemId: item.itemId) }
-                }
-            } label: {
-                Image(systemName: "ellipsis")
-                    .foregroundStyle(Theme.muted)
-                    .frame(width: 44, height: 44)
-                    .contentShape(.rect)
-            }
-            .accessibilityLabel("Options for \(item.title)")
+            .accessibilityLabel(item.title)
+            .accessibilityValue(
+                item.listed(isDone: isQuiet, together: list.trackSeparately).spokenDetail)
+            HStack(spacing: 0) { buttons }
         }
         .padding(.vertical, 8)
         .padding(.leading, 10)
@@ -251,5 +233,34 @@ private struct ItemRow: View {
         .background(Theme.surface, in: .rect(cornerRadius: 16))
         .disabled(isChanging)
         .opacity(isChanging ? 0.6 : 1)
+    }
+
+    @ViewBuilder
+    private var buttons: some View {
+        if list.trackSeparately {
+            CheckButton(checked: screens.isTicked(item)) {
+                Task { await screens.tick(item, on: list.id) }
+            }
+            .disabled(screens.ticking[item.itemId] != nil)
+            .accessibilityLabel("\(item.title) watched together")
+            .accessibilityAddTraits(screens.isTicked(item) ? .isSelected : [])
+        }
+        Menu {
+            if canMarkWatched {
+                Button("Mark watched", systemImage: "checkmark") {
+                    Task { _ = await screens.changeMovie(item.id, .status(.watched)) }
+                }
+            }
+            Button("Remove from list", systemImage: "minus.circle", role: .destructive) {
+                Task { _ = await screens.setListed(item.key, on: list.id, itemId: item.itemId) }
+            }
+        } label: {
+            Image(systemName: "ellipsis")
+                .foregroundStyle(Theme.muted)
+                .symbolStaysInside()
+                .frame(width: 44, height: 44)
+                .contentShape(.rect)
+        }
+        .accessibilityLabel("Options for \(item.title)")
     }
 }

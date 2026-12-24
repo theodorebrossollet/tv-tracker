@@ -32,6 +32,7 @@ struct ListsView<Profile: View>: View {
         }
         .background(Theme.background)
         .toolbar(.hidden, for: .navigationBar)
+        .feelsChanges(screens)
         .task(id: scenePhase) {
             guard scenePhase == .active else { return }
             await store.loadIfOld()
@@ -74,12 +75,12 @@ private struct ListCard: View {
     let list: ListSummary
 
     var body: some View {
-        HStack(spacing: 16) {
+        StackedWhenLarge(spacing: 16) {
             PosterFan(posters: list.posterUrls)
             VStack(alignment: .leading, spacing: 3) {
                 Text(list.name)
                     .font(.sectionTitle)
-                    .lineLimit(2)
+                    .lineLimitUnlessLarge(2)
                 Text(titleCount(list.itemCount))
                     .font(.footnote)
                     .monospacedDigit()

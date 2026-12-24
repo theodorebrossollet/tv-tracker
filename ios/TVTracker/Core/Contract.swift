@@ -457,6 +457,11 @@ struct WatchOptionsResponse: Decodable, Sendable {
     /// The account's country, when the title isn't available there.
     let homeUnavailable: Country?
     let elsewhere: [Elsewhere]
+
+    /// Whether this answers for the country asked for last; nil for none.
+    func isShowing(_ picked: String?) -> Bool {
+        picked == nil || picked == selected?.code
+    }
 }
 
 struct Trailer: Decodable, Sendable, Identifiable {

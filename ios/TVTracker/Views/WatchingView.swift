@@ -1,3 +1,4 @@
+import Accessibility
 import SwiftUI
 
 /// What to watch next.
@@ -10,6 +11,7 @@ struct WatchingView<Profile: View>: View {
     private static var pageSize: Int { 15 }
     @State private var episodeLimit = Self.pageSize
     @State private var movieLimit = Self.pageSize
+    @Environment(\.accessibilityVoiceOverEnabled) private var isUsingVoiceOver
 
     private var store: ScreenStore<WatchingResponse> { screens.watching }
 
@@ -26,6 +28,7 @@ struct WatchingView<Profile: View>: View {
         }
         .background(Theme.background)
         .toolbar(.hidden, for: .navigationBar)
+        .feelsChanges(screens)
     }
 
     private func content(_ screen: WatchingResponse, topInset: CGFloat) -> some View {
@@ -88,7 +91,9 @@ struct WatchingView<Profile: View>: View {
                     Task { await screens.mark(episodeId, watched: false) }
                 }
                 .task(id: episodeId) {
-                    try? await Task.sleep(for: .seconds(6))
+                    AccessibilityNotification.Announcement("Marked watched").post()
+                    // It takes longer to reach by ear.
+                    try? await Task.sleep(for: .seconds(isUsingVoiceOver ? 30 : 6))
                     if !Task.isCancelled { screens.forgetUndo(episodeId) }
                 }
             } else if let failure = store.failure {
@@ -199,7 +204,7 @@ private struct ContinueRow: View {
     }
 
     private var summary: some View {
-        HStack(spacing: 12) {
+        StackedWhenLarge(spacing: 12) {
             Artwork(url: show.thumbnailUrl)
                 .frame(width: 112, height: 63)
                 .overlay(alignment: .bottom) {
@@ -216,7 +221,7 @@ private struct ContinueRow: View {
                     .font(.footnote)
                     .foregroundStyle(Theme.muted)
             }
-            .lineLimit(1)
+            .lineLimitUnlessLarge(1)
 
             Spacer(minLength: 0)
         }
@@ -236,7 +241,7 @@ private struct UpcomingEpisodeRow: View {
 
     var body: some View {
         CompactRow(posterUrl: row.posterUrl) {
-            HStack(spacing: 7) {
+            StackedWhenLarge(spacing: 7) {
                 Text(row.showName)
                     .font(.subheadline.weight(.medium))
                 if row.status == .watchlist {
@@ -302,12 +307,14 @@ private struct CompactRow<Text: View, Trailing: View>: View {
             Artwork(url: posterUrl)
                 .frame(width: 34, height: 51)
                 .clipShape(.rect(cornerRadius: 6))
-            VStack(alignment: .leading, spacing: 3) { text }
-                .lineLimit(1)
-            Spacer(minLength: 0)
-            trailing
-                .font(.caption)
-                .monospacedDigit()
+            StackedWhenLarge(spacing: 11) {
+                VStack(alignment: .leading, spacing: 3) { text }
+                    .lineLimitUnlessLarge(1)
+                Spacer(minLength: 0)
+                trailing
+                    .font(.caption)
+                    .monospacedDigit()
+            }
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 9)

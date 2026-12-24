@@ -62,6 +62,8 @@ struct ContractTests {
 
     @Test func whereToWatchAndTrailers() throws {
         let options: WatchOptionsResponse = try APIClient.decode(fixture("show-watch"))
+        #expect(options.isShowing(nil) && options.isShowing(options.selected?.code))
+        #expect(!options.isShowing("another"))
         #expect(options.selected?.code == "FR")
         #expect(options.selected?.stream.map(\.name) == ["Other"])
         #expect(options.countries.count == 3)

@@ -20,6 +20,11 @@ enum Format {
         String(format: "%.1f", (rating * 10).rounded() / 10)
     }
 
+    /// For VoiceOver, which calls the star a "black star".
+    static func spoken(_ text: String) -> String {
+        text.replacing("★", with: "rated")
+    }
+
     /// A moment as "1 Oct 2026", on the phone's own calendar day. Not for air
     /// dates, which go through `CalendarDay`.
     static func day(_ moment: Date, timeZone: TimeZone = .current) -> String {
