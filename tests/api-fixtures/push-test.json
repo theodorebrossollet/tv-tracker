@@ -1,0 +1,9 @@
+{
+  "aps": {
+    "alert": {
+      "title": "TV Tracker",
+      "body": "Notifications work on this phone."
+    },
+    "sound": "default"
+  }
+}

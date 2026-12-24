@@ -1,0 +1,9 @@
+{
+  "enabled": true,
+  "episodes": true,
+  "movies": false,
+  "premieresOnly": false,
+  "watchlist": true,
+  "hour": 20,
+  "timeZone": "Europe/Paris"
+}
