@@ -91,6 +91,11 @@ private struct PickerPage<Content: View>: View {
             }
             .padding(.bottom, 24)
         }
+        .safeAreaInset(edge: .bottom) {
+            if screens.settingsOptions.screen != nil, let failure = screens.settingsOptions.failure {
+                StaleNotice(failure: failure)
+            }
+        }
         .scrollDismissesKeyboard(.interactively)
         .background(Theme.background)
         .navigationTitle(title)

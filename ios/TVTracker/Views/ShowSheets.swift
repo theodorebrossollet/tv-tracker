@@ -201,7 +201,7 @@ struct RatingPicker: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack {
+            StackedWhenLarge {
                 Text("Your rating")
                     .font(.sectionTitle)
                     .accessibilityAddTraits(.isHeader)
@@ -218,6 +218,8 @@ struct RatingPicker: View {
                     } label: {
                         Text("\(step)")
                             .font(.callout.weight(.semibold))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.6)
                             .foregroundStyle(chosen ? Theme.onAccent : Theme.foreground)
                             .frame(maxWidth: .infinity, minHeight: 48)
                             .background(

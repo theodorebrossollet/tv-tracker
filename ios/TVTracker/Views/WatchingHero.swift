@@ -51,16 +51,7 @@ struct WatchingHero<Header: View>: View {
                 .overlay {
                     // Dark behind the header, clear in the middle, and the page's
                     // own colour where the text sits.
-                    LinearGradient(
-                        stops: [
-                            .init(color: Theme.background.opacity(0.55), location: 0),
-                            .init(color: Theme.background.opacity(0), location: 0.28),
-                            .init(color: Theme.background.opacity(0.45), location: 0.62),
-                            .init(color: Theme.background, location: 1),
-                        ],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    )
+                    ArtworkShade(stops: [(0.55, 0), (0, 0.28), (0.45, 0.62), (1, 1)])
                 }
         }
     }
@@ -81,6 +72,7 @@ struct WatchingHero<Header: View>: View {
 
             Text(show.name)
                 .font(.hero)
+                .dynamicTypeSize(...DynamicTypeSize.accessibility2)
                 .accessibilityAddTraits(.isHeader)
 
             if let detail {
@@ -95,6 +87,7 @@ struct WatchingHero<Header: View>: View {
                     .font(.caption.weight(.medium))
                     .monospacedDigit()
                     .foregroundStyle(Theme.foreground.opacity(0.75))
+                    .accessibilityLabel("\(show.watchedCount) of \(show.airedCount) watched")
             }
         }
     }

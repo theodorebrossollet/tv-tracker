@@ -25,6 +25,8 @@ struct ShowView: View {
     @State private var section = Section.episodes
     /// The season last asked for, which may not be here yet.
     @State private var pickedSeason: Int?
+    /// The same for where to watch it.
+    @State private var pickedCountry: String?
     @State private var sheet: Sheet?
     @State private var confirmsUnmarking = false
 
@@ -72,6 +74,9 @@ struct ShowView: View {
                 }
             }
         }
+        // The answer may be another season or country, if TMDB dropped this one.
+        .onChange(of: store.loadedAt) { pickedSeason = nil }
+        .onChange(of: screens.watchOptions(id).loadedAt) { pickedCountry = nil }
         .task(id: scenePhase) {
             guard scenePhase == .active else { return }
             await store.loadIfOld()
@@ -92,7 +97,7 @@ struct ShowView: View {
         List {
             Group {
                 ShowHeader(show: show, topInset: topInset)
-                HStack(spacing: 8) {
+                StackedWhenLarge(spacing: 8) {
                     StatusPill(label: StatusText(show: show, change: screens.changing[id]).label) {
                         sheet = .status
                     }
@@ -110,7 +115,7 @@ struct ShowView: View {
                     episodes(show)
                 case .watch:
                     let store = screens.watchOptions(id)
-                    Part(store: store) { WatchPart(options: $0, store: store) }
+                    Part(store: store) { WatchPart(options: $0, store: store, picked: $pickedCountry) }
                 case .about:
                     AboutPart(show: show, store: screens.about(id), site: screens.site)
                 }
@@ -131,9 +136,22 @@ struct ShowView: View {
             }
         }
         .safeAreaInset(edge: .bottom) {
-            if let failure = store.failure, isShowingPickedSeason(show) {
-                StaleNotice(failure: failure)
-            }
+            if let failure = staleness(show) { StaleNotice(failure: failure) }
+        }
+    }
+
+    /// Why something on screen is old: the page, or the part of it showing. One
+    /// that has nothing to show says so in its place.
+    private func staleness(_ show: ShowResponse) -> APIError? {
+        if let failure = store.failure, isShowingPickedSeason(show) { return failure }
+        switch section {
+        case .episodes: return nil
+        case .watch:
+            let store = screens.watchOptions(id)
+            return store.screen?.isShowing(pickedCountry) == true ? store.failure : nil
+        case .about:
+            let store = screens.about(id)
+            return store.screen != nil ? store.failure : nil
         }
     }
 
@@ -182,11 +200,7 @@ struct ShowView: View {
 
     private func pick(_ season: Int) {
         pickedSeason = season
-        Task {
-            await store.ask(for: .season(season))
-            // The answer may be another season, if TMDB dropped this one.
-            if store.failure == nil { pickedSeason = nil }
-        }
+        Task { await store.ask(for: .season(season)) }
     }
 
     @ViewBuilder
@@ -195,7 +209,7 @@ struct ShowView: View {
         let summary = show.seasons.first { $0.seasonNumber == number }
         let change = screens.changing[id]
 
-        HStack(spacing: 8) {
+        StackedWhenLarge(spacing: 8) {
             if let average = season.ratingAverage {
                 RatingText(average: average, coverage: season.ratingCoverage, prefix: "Season average")
             }
@@ -282,6 +296,7 @@ private struct ShowHeader: View {
                     .font(.caption.weight(.medium))
                     .monospacedDigit()
                     .foregroundStyle(Theme.foreground.opacity(0.75))
+                    .accessibilityLabel("Watched \(progress)")
             }
         }
     }
@@ -300,7 +315,7 @@ private struct RatingText: View {
     var prefix: String?
 
     var body: some View {
-        HStack(spacing: 5) {
+        StackedWhenLarge(spacing: 5) {
             if let prefix { Text(prefix) }
             Text("★ \(Format.average(average))")
                 .fontWeight(.semibold)
@@ -311,7 +326,7 @@ private struct RatingText: View {
         .font(.footnote)
         .monospacedDigit()
         .foregroundStyle(Theme.muted)
-        .lineLimit(1)
+        .lineLimitUnlessLarge(1)
         .accessibilityElement(children: .combine)
     }
 }
@@ -333,6 +348,10 @@ private struct SeasonPicker: View {
                         ) {
                             pick(season.seasonNumber)
                         }
+                        .accessibilityLabel("Season \(season.seasonNumber)")
+                        .accessibilityValue(
+                            season.airedCount > 0
+                                ? "\(season.watchedCount) of \(season.airedCount) watched" : "")
                         .id(season.seasonNumber)
                     }
                 }
@@ -355,7 +374,7 @@ private struct CaughtUpCard: View {
     let countdownHolds: Bool
 
     var body: some View {
-        HStack(alignment: .top, spacing: 12) {
+        StackedWhenLarge(alignment: .top, spacing: 12) {
             VStack(alignment: .leading, spacing: 4) {
                 Text(state.label)
                     .font(.caption2.weight(.semibold))
@@ -409,11 +428,13 @@ private struct EpisodeRow: View {
                             .monospacedDigit()
                             .foregroundStyle(isNext ? Theme.highlight : Theme.faint)
                     }
-                    .lineLimit(1)
+                    .lineLimitUnlessLarge(1)
                     Spacer(minLength: 0)
                 }
                 .frame(minHeight: 44)
             }
+            .accessibilityLabel(episode.name ?? "Untitled episode")
+            .accessibilityValue(Format.spoken(detail))
         }
         .padding(.leading, 6)
         .padding(.trailing, 16)
@@ -454,6 +475,7 @@ private struct PastRuns: View {
         SectionTitle("Past runs")
         ForEach(runs) { run in
             Text(line(run))
+                .accessibilityLabel(Format.spoken(line(run)))
                 .font(.footnote)
                 .monospacedDigit()
                 .foregroundStyle(Theme.muted)

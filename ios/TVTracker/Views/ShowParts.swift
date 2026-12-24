@@ -10,12 +10,13 @@ struct WatchPart<Screen: Decodable & Sendable>: View {
     /// As many countries as are shown, and added, at a time.
     private static var pageSize: Int { 10 }
     @State private var elsewhereLimit = Self.pageSize
-    /// The country last asked for, which may not be here yet.
-    @State private var picked: String?
+    /// The country last asked for, which may not be here yet. The page clears it
+    /// when an answer comes.
+    @Binding var picked: String?
 
     var body: some View {
         if let selected = options.selected {
-            HStack {
+            StackedWhenLarge {
                 Text("Where to watch")
                     .font(.sectionTitle)
                     .accessibilityAddTraits(.isHeader)
@@ -25,7 +26,7 @@ struct WatchPart<Screen: Decodable & Sendable>: View {
             .padding(.horizontal, 16)
             .padding(.top, topPadding)
 
-            if picked == nil || picked == selected.code {
+            if options.isShowing(picked) {
                 offers(selected, options.homeUnavailable)
             } else if let failure = store.failure {
                 PartFailure(failure: failure) { await store.load() }
@@ -56,7 +57,7 @@ struct WatchPart<Screen: Decodable & Sendable>: View {
             }
         } label: {
             HStack(spacing: 5) {
-                Text(name).lineLimit(1)
+                Text(name).lineLimitUnlessLarge(1)
                 Image(systemName: "chevron.up.chevron.down").font(.caption.weight(.semibold))
             }
             .font(.subheadline.weight(.medium))
@@ -73,10 +74,7 @@ struct WatchPart<Screen: Decodable & Sendable>: View {
             get: { picked ?? selected.code },
             set: { code in
                 picked = code
-                Task {
-                    await store.ask(for: .country(code))
-                    if store.failure == nil { picked = nil }
-                }
+                Task { await store.ask(for: .country(code)) }
             }
         )
     }
@@ -100,7 +98,7 @@ struct WatchPart<Screen: Decodable & Sendable>: View {
             ServiceGroup(label: "Buy", services: offers.buy)
 
             Rectangle().fill(Theme.border).frame(height: 1)
-            HStack(spacing: 16) {
+            StackedWhenLarge(spacing: 16) {
                 WebButton(text: "Data from JustWatch", url: URL(string: "https://www.justwatch.com/"))
                 WebButton(text: "Open on TMDB", url: offers.link)
             }
@@ -138,13 +136,14 @@ struct WatchPart<Screen: Decodable & Sendable>: View {
 private struct ServiceGroup: View {
     let label: String
     let services: [StreamingService]
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         if !services.isEmpty {
-            HStack(alignment: .top, spacing: 8) {
+            StackedWhenLarge(alignment: .top, spacing: 8) {
                 Text(label)
                     .foregroundStyle(Theme.muted)
-                    .frame(width: 60, alignment: .leading)
+                    .frame(width: typeSize.isAccessibilitySize ? nil : 60, alignment: .leading)
                     .frame(minHeight: 28)
                 VStack(alignment: .leading, spacing: 8) {
                     ForEach(services) { service in
@@ -269,10 +268,11 @@ struct TrailerCard: View {
             isPlaying = true
         } label: {
             Artwork(url: artwork)
-                .overlay { Theme.background.opacity(0.35) }
+                .overlay { ArtworkShade(stops: [(0.35, 0), (0.35, 1)]) }
                 .overlay {
                     Image(systemName: "play.fill")
                         .font(.title2)
+                        .symbolStaysInside()
                         .foregroundStyle(Theme.onAccent)
                         .frame(width: 60, height: 60)
                         .background(Theme.accent, in: .circle)
@@ -280,7 +280,7 @@ struct TrailerCard: View {
                 .overlay(alignment: .bottom) {
                     Text(trailer.name)
                         .font(.footnote.weight(.medium))
-                        .lineLimit(1)
+                        .lineLimitUnlessLarge(1)
                         .padding(10)
                 }
                 .contentShape(.rect)
@@ -294,17 +294,19 @@ struct TrailerCard: View {
 struct FactRow: View {
     let label: String
     let value: String?
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         if let value {
-            HStack(spacing: 12) {
+            StackedWhenLarge(spacing: 12) {
                 Text(label)
                 Spacer(minLength: 0)
                 Text(value)
                     .foregroundStyle(Theme.muted)
-                    .multilineTextAlignment(.trailing)
+                    .multilineTextAlignment(typeSize.isAccessibilitySize ? .leading : .trailing)
             }
             .font(.subheadline)
+            .padding(.vertical, typeSize.isAccessibilitySize ? 12 : 0)
             .padding(.horizontal, 16)
             .frame(minHeight: 48)
             .overlay(alignment: .bottom) {

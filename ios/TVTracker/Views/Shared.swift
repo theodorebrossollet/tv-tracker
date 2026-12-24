@@ -1,3 +1,4 @@
+import Accessibility
 import SwiftUI
 
 /// A main screen's name, with the avatar and any other button beside it.
@@ -26,6 +27,7 @@ struct HeaderButton: View {
         Button(action: action) {
             Image(systemName: symbol)
                 .font(.subheadline.weight(.bold))
+                .symbolStaysInside()
                 .frame(width: 36, height: 36)
                 .background(Theme.surface, in: .circle)
                 .frame(width: 44, height: 44)
@@ -33,6 +35,7 @@ struct HeaderButton: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)
+        .accessibilityShowsLargeContentViewer { Label(label, systemImage: symbol) }
     }
 }
 
@@ -67,6 +70,8 @@ struct TitleHeader<Details: View>: View {
             Spacer(minLength: 0)
             Text(name)
                 .font(.hero)
+                // Any larger and a long word no longer fits on a line.
+                .dynamicTypeSize(...DynamicTypeSize.accessibility2)
                 .accessibilityAddTraits(.isHeader)
             if let metaLine {
                 Text(metaLine)
@@ -81,15 +86,7 @@ struct TitleHeader<Details: View>: View {
         .background {
             Artwork(url: artwork)
                 .overlay {
-                    LinearGradient(
-                        stops: [
-                            .init(color: Theme.background.opacity(0.35), location: 0),
-                            .init(color: Theme.background.opacity(0.35), location: 0.45),
-                            .init(color: Theme.background, location: 1),
-                        ],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    )
+                    ArtworkShade(stops: [(0.35, 0), (0.35, 0.45), (1, 1)])
                 }
         }
     }
@@ -143,8 +140,8 @@ struct EmptyNote: View {
             Text(detail)
                 .font(.footnote)
                 .foregroundStyle(Theme.muted)
-                .multilineTextAlignment(.center)
         }
+        .multilineTextAlignment(.center)
         .frame(maxWidth: .infinity)
         .padding(24)
         .overlay {
@@ -179,6 +176,7 @@ extension APIError {
 struct LoadFailure: View {
     let failure: APIError
     let retry: () async -> Void
+    @State private var isRetrying = false
 
     var body: some View {
         ContentUnavailableView {
@@ -186,8 +184,16 @@ struct LoadFailure: View {
         } description: {
             Text(failure.message)
         } actions: {
-            Button("Try again") { Task { await retry() } }
-                .buttonStyle(.bordered)
+            // Dimmed while it tries, or a second failure looks like a dead button.
+            Button("Try again") {
+                isRetrying = true
+                Task {
+                    await retry()
+                    isRetrying = false
+                }
+            }
+            .buttonStyle(.bordered)
+            .disabled(isRetrying)
         }
     }
 }
@@ -202,7 +208,7 @@ struct CheckButton: View {
             Image(systemName: checked ? "checkmark.circle.fill" : "circle")
                 .font(.title2)
                 .foregroundStyle(checked ? Theme.accent : Theme.muted)
-                .frame(width: 44, height: 44)
+                .frame(minWidth: 44, minHeight: 44)
                 .contentShape(.rect)
         }
         .buttonStyle(.plain)
@@ -228,8 +234,10 @@ struct UndoNotice: View {
             .buttonStyle(.plain)
         }
         .padding(.leading, 16)
-        .background(Theme.surfaceRaised, in: .capsule)
+        .pillBackground(Theme.surfaceRaised)
+        .padding(.horizontal, 16)
         .padding(.bottom, 8)
+        .floatsOverContent()
     }
 }
 
@@ -242,9 +250,17 @@ struct StaleNotice: View {
             .font(.footnote.weight(.medium))
             .padding(.horizontal, 14)
             .padding(.vertical, 10)
-            .background(Theme.surfaceRaised, in: .capsule)
+            .pillBackground(Theme.surfaceRaised)
             .padding(.horizontal, 16)
             .padding(.bottom, 8)
+            .floatsOverContent()
+    }
+}
+
+extension View {
+    /// A notice takes its room from the screen under it, so its text stops growing.
+    fileprivate func floatsOverContent() -> some View {
+        dynamicTypeSize(...DynamicTypeSize.accessibility1)
     }
 }
 
@@ -270,13 +286,13 @@ struct PillButton: View {
         Button(action: action) {
             HStack(spacing: 6) {
                 if let symbol { Image(systemName: symbol).font(.footnote.weight(.bold)) }
-                Text(text).lineLimit(1)
+                Text(text).lineLimitUnlessLarge(1)
             }
             .font(.subheadline.weight(.semibold))
             .foregroundStyle(isMain ? Theme.onAccent : Theme.foreground)
             .padding(.horizontal, 16)
             .frame(minHeight: 44)
-            .background(isMain ? Theme.accent : Theme.surface, in: .capsule)
+            .pillBackground(isMain ? Theme.accent : Theme.surface)
             .contentShape(.capsule)
         }
         .buttonStyle(.plain)
@@ -342,6 +358,16 @@ where
     var count: (Choice) -> Int? = { _ in nil }
 
     var body: some View {
+        ViewThatFits(in: .horizontal) {
+            choices
+            ScrollView(.horizontal) { choices }.scrollIndicators(.hidden)
+        }
+        .overlay(alignment: .bottom) { Rectangle().fill(Theme.border).frame(height: 1) }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 8)
+    }
+
+    private var choices: some View {
         HStack(spacing: 22) {
             ForEach(Choice.allCases) { choice in
                 Button {
@@ -371,9 +397,6 @@ where
             }
             Spacer(minLength: 0)
         }
-        .overlay(alignment: .bottom) { Rectangle().fill(Theme.border).frame(height: 1) }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 8)
     }
 }
 
@@ -429,6 +452,7 @@ struct PartLoading: View {
 struct PartFailure: View {
     let failure: APIError
     let retry: @MainActor () async -> Void
+    @State private var isRetrying = false
 
     var body: some View {
         VStack(spacing: 4) {
@@ -436,9 +460,12 @@ struct PartFailure: View {
             Text(failure.message)
                 .font(.footnote)
                 .foregroundStyle(Theme.muted)
-                .multilineTextAlignment(.center)
             Button {
-                Task { await retry() }
+                isRetrying = true
+                Task {
+                    await retry()
+                    isRetrying = false
+                }
             } label: {
                 Text("Try again")
                     .font(.footnote.weight(.semibold))
@@ -446,7 +473,10 @@ struct PartFailure: View {
                     .contentShape(.rect)
             }
             .buttonStyle(.plain)
+            .disabled(isRetrying)
+            .opacity(isRetrying ? 0.5 : 1)
         }
+        .multilineTextAlignment(.center)
         .frame(maxWidth: .infinity)
         .padding(16)
     }
@@ -489,11 +519,20 @@ struct RefusalText: View {
             Text(refusal.message)
                 .font(.footnote)
                 .foregroundStyle(Theme.danger)
+                // The alert it stands in for would have been read out.
+                .isAnnounced(refusal.message)
         }
     }
 }
 
 extension View {
+    /// Has VoiceOver read out something that comes up on its own.
+    func isAnnounced(_ text: String) -> some View {
+        onChange(of: text, initial: true) {
+            AccessibilityNotification.Announcement(text).post()
+        }
+    }
+
     /// For a sheet that shows `RefusalText`: no alert opens under it.
     func holdsRefusals(_ screens: Screens) -> some View {
         onAppear { screens.sheetIsOpen = true }

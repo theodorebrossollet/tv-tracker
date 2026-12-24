@@ -9,6 +9,7 @@ struct Avatar: View {
     var body: some View {
         Text(Format.initials(nickname))
             .font(font)
+            .symbolStaysInside()
             .foregroundStyle(Theme.onAccent)
             .frame(width: size, height: size)
             .background(Theme.accent, in: .circle)
@@ -79,7 +80,7 @@ struct ProfileView: View {
     }
 
     private func name(_ me: MeResponse) -> some View {
-        HStack(spacing: 14) {
+        StackedWhenLarge(spacing: 14) {
             Avatar(nickname: me.nickname, size: 64, font: .title2.bold())
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
@@ -136,6 +137,7 @@ struct ProfileView: View {
                 hint: "Password, hidden suggestions, sign out everywhere, clear my data",
                 symbol: "arrow.up.right"
             ) { openURL(screens.site.appending(path: "settings")) }
+            .accessibilityAddTraits(.isLink)
         }
     }
 }
@@ -203,22 +205,26 @@ struct SettingsRow: View {
     var value: String?
     var symbol = "chevron.right"
     let action: @MainActor () -> Void
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         RowButton(action: action) {
             HStack(spacing: 10) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(label).font(.subheadline)
-                    if let hint {
-                        Text(hint).font(.caption).foregroundStyle(Theme.muted)
+                StackedWhenLarge(spacing: 10) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(label).font(.subheadline)
+                        if let hint {
+                            Text(hint).font(.caption).foregroundStyle(Theme.muted)
+                        }
                     }
-                }
-                Spacer(minLength: 0)
-                if let value {
-                    Text(value)
-                        .font(.subheadline)
-                        .foregroundStyle(Theme.muted)
-                        .multilineTextAlignment(.trailing)
+                    Spacer(minLength: 0)
+                    if let value {
+                        Text(value)
+                            .font(.subheadline)
+                            .foregroundStyle(Theme.muted)
+                            .multilineTextAlignment(
+                                typeSize.isAccessibilitySize ? .leading : .trailing)
+                    }
                 }
                 Image(systemName: symbol)
                     .font(.footnote.weight(.semibold))

@@ -430,7 +430,20 @@ better mistake.
 - **Accessibility**: Dynamic Type through `Font.custom(_:size:relativeTo:)`,
   VoiceOver labels on every icon button, touch areas of at least 44pt even where
   the drawing is smaller, and the check button stays the accessible alternative
-  to swipe-to-mark, as on the web.
+  to swipe-to-mark, as on the web. At the accessibility text sizes, rows stack, line
+  limits lift and posters go two to a row (`Views/LargeText.swift`); the Discover
+  card and the notices at the bottom stop growing. Artwork behind text is darkened
+  further there and with Increase Contrast. `muted` is under 4.5:1 only on a
+  selected row inside a sheet, which uses the foreground.
+- **Haptics**: `Core/Feeling.swift` decides, once per act and with the tap, as the
+  change is drawn: an episode or a season marked, a tick on a "together" list, a
+  rating, a Discover choice, and a refusal. Dragging a Discover card is also felt
+  where letting go starts to decide. Loading, scrolling and moving about never
+  are. The tab view plays them, in one place for every screen and sheet; sign-in,
+  outside it, plays its own refusal.
+- **When a load fails**: with nothing to show, the screen or the part says why in its
+  place, with "Try again". With something to show, it stays, under a notice at the
+  bottom, for the Watch and About tabs and Discover's cards too.
 - **Swipe to mark** is a leading swipe action, on Watching and on the show page.
   There it shares a direction with iOS 26's back gesture; the owner tried both on
   the phone in December 2026 and they don't get in each other's way. As on the web, a swipe on
@@ -485,8 +498,9 @@ additive, migrated on Turso before the merge that uses them.
 5. **Paid membership, TestFlight, push**: a TestFlight build first, then the
    migrations, the notify query and the sender (these three are done), the hourly
    schedule, notification actions, preferences UI.
-6. **Polish**: haptics, empty states, accessibility pass, app icon. A week of
-   daily use against the success criteria.
+6. **Polish**: haptics, empty states, accessibility pass, app icon (done, but for
+   trying them on the phone with VoiceOver and the largest text). A week of daily
+   use against the success criteria.
 
 ### For whoever builds this
 
