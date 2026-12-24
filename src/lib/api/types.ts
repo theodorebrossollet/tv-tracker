@@ -570,3 +570,50 @@ export interface SettingsOptionsResponse {
   /** In the account's country, best known first. Several hundred. */
   services: StreamingService[] | null;
 }
+
+/**
+ * `GET /api/v1/settings/notifications`, and the answer to changing any of it
+ * with `PUT` and only the fields that change. Also the answer to
+ * `PUT /api/v1/devices` with `{ token, environment, timeZone }`.
+ */
+export interface NotificationSettingsResponse {
+  /** The master switch, `settings.notifyEnabled` in `MeResponse`. */
+  enabled: boolean;
+  episodes: boolean;
+  /** Digital releases, in the account's country. None without a country. */
+  movies: boolean;
+  /** Only the first episode of a season. */
+  premieresOnly: boolean;
+  /** Shows on the watchlist too, not only the ones being watched. */
+  watchlist: boolean;
+  /** 0 to 23, in `timeZone`. Alerts come once a day, after this hour. */
+  hour: number;
+  /** "Europe/Paris". Null until a phone has sent one: no alerts until then. */
+  timeZone: string | null;
+}
+
+/** `POST /api/v1/devices/test`, one a minute. */
+export interface TestNotificationResponse {
+  /** How many of the account's phones Apple accepted it for. */
+  sent: number;
+}
+
+/** What a notification carries, as Apple delivers it to the app. */
+export interface PushPayload {
+  aps: {
+    alert: { title: string; body: string };
+    sound: "default";
+    /** What iOS groups by: one thread per title. */
+    "thread-id"?: string;
+    /**
+     * Which actions to offer. `EPISODE` has "Mark watched", for `episodeId`:
+     * the show's only aired episode left to watch. `TITLE` only opens it.
+     */
+    category?: "EPISODE" | "TITLE";
+  };
+  /** The title to open; a test notification has none. */
+  kind?: TitleKind;
+  id?: string;
+  /** Only with `EPISODE`. */
+  episodeId?: string;
+}
