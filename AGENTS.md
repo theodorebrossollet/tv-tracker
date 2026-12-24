@@ -85,6 +85,8 @@ src/lib/          prisma, tmdb (server-only), auth, queries, shows, format, logg
                   movies.ts (the id check each kind of route shares) and types.ts, the
                   contract; see "The API, in short"),
                   revalidate (revalidateShowViews, after any write),
+                  cron (isCronRequest, the CRON_SECRET check),
+                  push (what a notification says) and apns (sending it),
                   availability (whereToWatch: which country to show, and where
                   else your services have it),
                   up-next (showUpNext: what to watch next, or what to say when
@@ -140,7 +142,19 @@ prisma/           schema + migrations; 20261002031325_add_movies adds Movie and
                   `SELECT backdropPath FROM Show LIMIT 1; SELECT stillPath FROM
                   Episode LIMIT 1;` on Turso, then run
                   `scripts/backfill-artwork.mjs` (backdrops; stills arrive with
-                  each show's next sync)
+                  each show's next sync);
+                  20261224150359_add_device_tokens adds DeviceToken and
+                  NotificationLog — additive (two new tables), apply it BEFORE
+                  merging; unapplied, Settings' "Clear all my data" breaks (its
+                  transaction also deletes the log), and so do the
+                  notification endpoints of the API;
+                  20261224150401_add_notification_settings adds seven columns
+                  to Settings — additive (`ADD COLUMN`s, written by hand
+                  because Prisma generated a table rebuild), but Prisma selects
+                  Settings whole, so unapplied it breaks Watching, Discover,
+                  Settings, where to watch and every settings change: apply it
+                  BEFORE merging, and check `SELECT notifiedOn FROM Settings
+                  LIMIT 1; SELECT id FROM DeviceToken LIMIT 1;` on Turso
 scripts/          migrate, backup, one-off backfills, icon generation,
                   inspect-show (read-only dump of one show's episode and watch
                   rows, for when the app and the database seem to disagree);
@@ -179,6 +193,22 @@ queries as the web. Rules:
 - A write calls the service, then `revalidateShowViews()`, then reads back what it
   changed and returns that (`changedShow` and `changedMovie` do it for those pages). Use `PUT` or `DELETE` where sending it twice is harmless.
 - `Session.client` (`"web"` or `"ios"`) is a label. Nothing may depend on it.
+
+Notifications, in short: a daily run for the iPhone app, server half only
+(`docs/technical-design-ios.md`, section 3). Off until the four `APNS_*`
+variables are set, and nothing calls it yet. The website's notification switch is
+the same `Settings.notifyEnabled`. Rules:
+
+- What is new is `getNewEpisodes` and `getNewMovies` in `queries.ts`; sending
+  starts from the account, never from a phone's token.
+- Claim, send, then mark: the `pending` row in `NotificationLog` comes before the
+  send. `Settings.notifiedOn` makes it once a day.
+- Never log a phone's token or the signed Apple token. `lib/apns.ts` logs
+  nothing; the caller logs Apple's one-word reason.
+- `DeviceToken` goes with its session (cascade), so anything that ends a session
+  stops its notifications.
+- Don't add `schedules` to `vercel.json` in a pull request with anything else:
+  see "Scheduling" there for why it can fail every deployment.
 
 The iPhone app, in short: `ios/`, a client of that API and nothing else. Rules:
 
