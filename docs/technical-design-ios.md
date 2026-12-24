@@ -219,8 +219,12 @@ on one side fails a test on the other.
 Needs the paid Apple Developer Program, so it is the last feature built. The
 server half exists: `lib/services/notify.ts` (the daily run), `lib/push.ts` (the
 wording), `lib/apns.ts` (sending), `lib/services/notifications.ts` (preferences,
-phones, the test). It does nothing until there is an Apple key and a schedule,
-and the app's half isn't written.
+phones, the test). It does nothing until there is an Apple key and a schedule.
+The app's half exists too: `Core/Push.swift` (permission, registering, acting on a
+notification), `Views/PushPhone.swift` (iOS's side of it) and
+`Views/NotificationsView.swift`. `PUSH` in `ios/Config` turns it on, and is `NO`
+unless `ios/setup.sh` is told the team is in the paid program: without it there is
+no entitlement, no row in the profile, and iOS is never asked.
 
 | Endpoint | |
 |---|---|
@@ -388,7 +392,10 @@ better mistake.
 - "Mark watched" from the lock screen runs in the app's background handler,
   which calls `PUT /api/v1/episodes/:id/watched` with the Keychain token. So
   the token is stored as `AfterFirstUnlockThisDeviceOnly`, or the handler can't
-  read it while the phone is locked.
+  read it while the phone is locked. If it fails, a notification of the app's own
+  says so, since nothing else is on screen to.
+- Signing out also stops the phone itself receiving any, for when the server
+  couldn't be told.
 
 ## 4. The iOS app
 
@@ -497,7 +504,7 @@ additive, migrated on Turso before the merge that uses them.
 4. **Parity**: write endpoints and the screens in the scope's list, except push.
 5. **Paid membership, TestFlight, push**: a TestFlight build first, then the
    migrations, the notify query and the sender (these three are done), the hourly
-   schedule, notification actions, preferences UI.
+   schedule, notification actions, preferences UI (these two are done).
 6. **Polish**: haptics, empty states, accessibility pass, app icon (done, but for
    trying them on the phone with VoiceOver and the largest text). A week of daily
    use against the success criteria.
@@ -525,9 +532,9 @@ here should live only in a conversation.
 - **To confirm on a phone**: the scope doc's "Choices made while drawing".
 - **Phase 5's server work is done** (section 3), tested against a stand-in for
   Apple's server and never against Apple. Left: the hourly schedule, whose snippet
-  and the one thing to check first are under "Scheduling"; the app's half
-  (permission, registering at launch, the two categories, the preferences screen);
-  and the four `APNS_*` variables.
+  and the one thing to check first are under "Scheduling"; the paid program
+  (section 5); and the four `APNS_*` variables. The app's half is written and has
+  never run on a phone.
 - **Only the owner can do these**: apply migrations on Turso before the merge that
   needs them, build and install from Xcode, and everything in section 5.
 

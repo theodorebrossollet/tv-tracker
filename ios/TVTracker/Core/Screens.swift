@@ -13,7 +13,7 @@ struct ChangeRequest {
         self.body = body.isEmpty ? nil : try? JSONEncoder().encode(body)
     }
 
-    init(_ method: String, _ path: String, settings: ListSettings) {
+    init(_ method: String, _ path: String, settings: some Encodable) {
         self.method = method
         self.path = path
         body = try? JSONEncoder().encode(settings)
@@ -94,6 +94,7 @@ final class Screens {
     let libraryMovies: ScreenStore<LibraryMoviesResponse>
     let lists: ScreenStore<ListsResponse>
     let settingsOptions: ScreenStore<SettingsOptionsResponse>
+    let notifications: ScreenStore<NotificationSettingsResponse>
     let search: TitleSearch
     let deck: Deck
     /// Shows opened since launch, so going back to one finds it as it was left.
@@ -123,6 +124,11 @@ final class Screens {
     private(set) var savingCountry: String?
     /// The streaming services as last picked, until that is saved.
     private(set) var savingServices: [Int]?
+    /// The notification settings as last changed, the same way.
+    private(set) var savingNotifications: NotificationSettingsResponse?
+    /// What came of the last test notification.
+    private(set) var testAnswer: String?
+    private(set) var isTesting = false
     /// Why the last change wasn't saved, until it has been read.
     var refusal: Refusal? {
         // Each change clears it first, so one that fails is felt once, however
@@ -145,6 +151,7 @@ final class Screens {
         libraryMovies = ScreenStore("library", query: .type("movies"), session: session)
         lists = ScreenStore("lists", session: session)
         settingsOptions = ScreenStore("settings/options", session: session)
+        notifications = ScreenStore("settings/notifications", session: session)
         search = TitleSearch(session: session)
         deck = Deck(session: session)
     }
@@ -267,9 +274,10 @@ final class Screens {
     }
 
     /// Marks or unmarks an episode. A second change to one still on its way is
-    /// ignored.
-    func mark(_ episodeId: String, watched: Bool, canUndo: Bool = false) async {
-        guard marking[episodeId] == nil else { return }
+    /// ignored. Says whether it was saved.
+    @discardableResult
+    func mark(_ episodeId: String, watched: Bool, canUndo: Bool = false) async -> Bool {
+        guard marking[episodeId] == nil else { return true }
         marking[episodeId] = watched
         feeling.feel(.tick)
         undoable = nil
@@ -278,9 +286,11 @@ final class Screens {
             store.screen?.season?.episodes.contains { $0.id == episodeId } ?? false
         }
 
+        var saved = false
         do {
             let answer: EpisodeWatchedResponse = try await session.write(
                 watched ? "PUT" : "DELETE", "episodes/\(episodeId)/watched")
+            saved = true
             settle(answer)
             show = shows[answer.showId]
             outdateLists(holding: TitleKey(kind: .show, id: answer.showId))
@@ -289,7 +299,7 @@ final class Screens {
         } catch {
             marking[episodeId] = nil
             // Anything else is a sign-out, which has its own screen.
-            guard let error = error as? APIError else { return }
+            guard let error = error as? APIError else { return false }
             refusal = Refusal(message: error.message)
             Task { await search.askAgain() }
         }
@@ -303,6 +313,7 @@ final class Screens {
         async let watching: Void = watching.load()
         async let page: Void? = show?.load()
         _ = await (watching, page)
+        return saved
     }
 
     /// Changes a show from its page, and says whether it was saved. A second
@@ -568,6 +579,46 @@ final class Screens {
         }
         savingServices = nil
         outdateStreaming()
+    }
+
+    /// The notification settings, as they are or are about to be.
+    var notificationSettings: NotificationSettingsResponse? {
+        savingNotifications ?? notifications.screen
+    }
+
+    /// Changes them. As with services, several switches can be flipped quickly.
+    func setNotifications(_ change: (inout NotificationSettingsResponse) -> Void) async {
+        guard let old = notificationSettings else { return }
+        var new = old
+        change(&new)
+        guard new != old else { return }
+        let isSending = savingNotifications != nil
+        savingNotifications = new
+        if isSending { return }
+
+        refusal = nil
+        var sent: NotificationSettingsResponse?
+        while let wanted = savingNotifications, wanted != sent {
+            sent = wanted
+            let request = ChangeRequest(
+                "PUT", "settings/notifications", settings: NotificationChoices(wanted))
+            guard await save(request, to: notifications) else { break }
+        }
+        savingNotifications = nil
+    }
+
+    /// Has the server send a notification now, and keeps what it said.
+    func testNotifications() async {
+        guard !isTesting else { return }
+        isTesting = true
+        testAnswer = nil
+        defer { isTesting = false }
+        do {
+            let _: TestNotificationResponse = try await session.write("POST", "devices/test")
+            testAnswer = "Sent. It should arrive in a few seconds."
+        } catch let error as APIError {
+            testAnswer = error.message
+        } catch {}
     }
 
     @discardableResult

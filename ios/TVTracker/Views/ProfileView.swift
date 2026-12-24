@@ -20,6 +20,7 @@ struct Avatar: View {
 struct ProfileView: View {
     let screens: Screens
     let lock: AppLock
+    let hasNotifications: Bool
     let signOut: @MainActor () -> Void
     let open: @MainActor (TitleLink) -> Void
 
@@ -102,6 +103,10 @@ struct ProfileView: View {
                 label: "Streaming services",
                 value: screens.serviceIds.isEmpty ? "None" : "\(screens.serviceIds.count) selected"
             ) { open(.services) }
+            if hasNotifications {
+                SettingsLine()
+                SettingsRow(label: "Notifications") { open(.notifications) }
+            }
         }
     }
 

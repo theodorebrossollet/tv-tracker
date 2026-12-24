@@ -80,6 +80,12 @@ struct FormattingTests {
         #expect(Format.days(nil, nil) == nil)
     }
 
+    @Test func hoursAreWrittenAsThePhoneWritesThem() {
+        #expect(Format.hour(18, locale: Locale(identifier: "en_GB")) == "18:00")
+        #expect(Format.hour(0, locale: Locale(identifier: "en_GB")) == "00:00")
+        #expect(Format.hour(18, locale: Locale(identifier: "en_US")).hasPrefix("6:00"))
+    }
+
     /// On the web's calendar, wherever the phone is.
     @Test func monthsAreInUTC() throws {
         let moment = try Date("2026-03-01T00:30:00.000Z", strategy: .iso8601WithMilliseconds)

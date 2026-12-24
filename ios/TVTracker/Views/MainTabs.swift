@@ -5,7 +5,7 @@ enum TitleLink: Hashable {
     case show(String)
     case movie(String)
     case list(String)
-    case profile, country, services
+    case profile, country, services, notifications
 
     init(_ title: TitleKey) {
         self = title.kind == .movie ? .movie(title.id) : .show(title.id)
@@ -30,13 +30,18 @@ struct Places {
 struct SignedInView: View {
     let session: Session
     let lock: AppLock
+    let push: Push
     @State private var screens: Screens
     @State private var places = Places()
+    /// Grows with each notification opened, which starts the tabs afresh: a page
+    /// opened under a sheet wouldn't be seen.
+    @State private var visit = 0
     @Environment(\.scenePhase) private var scenePhase
 
-    init(session: Session, lock: AppLock) {
+    init(session: Session, lock: AppLock, push: Push) {
         self.session = session
         self.lock = lock
+        self.push = push
         _screens = State(initialValue: Screens(session: session))
     }
 
@@ -45,18 +50,34 @@ struct SignedInView: View {
             if lock.isLocked {
                 LockView(lock: lock)
             } else {
-                MainTabs(session: session, lock: lock, screens: screens, places: $places)
+                MainTabs(
+                    session: session, lock: lock, push: push, screens: screens, places: $places
+                )
+                .id(visit)
             }
         }
-        .onChange(of: scenePhase) {
-            if scenePhase == .background { lock.lock() }
+        .onChange(of: scenePhase, initial: true) {
+            switch scenePhase {
+            case .background: lock.lock()
+            case .active: Task { await push.refresh() }
+            default: break
+            }
         }
+        .onChange(of: push.opening, initial: true) {
+            guard let title = push.opening else { return }
+            push.opening = nil
+            places.tab = .watching
+            places.watching = [TitleLink(title)]
+            visit += 1
+        }
+        .onAppear { push.screens = screens }
     }
 }
 
 private struct MainTabs: View {
     let session: Session
     let lock: AppLock
+    let push: Push
     let screens: Screens
     @Binding var places: Places
     @Environment(\.scenePhase) private var scenePhase
@@ -142,11 +163,13 @@ private struct MainTabs: View {
                 case .movie(let id): MovieView(id: id, screens: screens)
                 case .list(let id): ListView(id: id, screens: screens) { open($0, on: path) }
                 case .profile:
-                    ProfileView(screens: screens, lock: lock, signOut: session.signOut) {
-                        open($0, on: path)
-                    }
+                    ProfileView(
+                        screens: screens, lock: lock, hasNotifications: push.isAvailable,
+                        signOut: session.signOut
+                    ) { open($0, on: path) }
                 case .country: CountryView(screens: screens)
                 case .services: ServicesView(screens: screens)
+                case .notifications: NotificationsView(screens: screens, push: push)
                 }
             }
         }

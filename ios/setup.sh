@@ -55,10 +55,20 @@ if ! curl -s --max-time 20 "https://$host/api/v1/me" | grep -q '"signed_out"'; t
   exit 1
 fi
 
+# Notifications need the paid membership, and its app has an id of its own.
+bundle=com.tvtracker.$(tr '[:upper:]' '[:lower:]' <<<"$team")
+push=NO
+read -r -p "Is that team in the paid Apple Developer Program? [y/N] " paid
+if [[ "$paid" == [yY]* ]]; then push=YES; else bundle=$bundle.dev; fi
+
 cat >Config/Local.xcconfig <<EOF
 DEVELOPMENT_TEAM = $team
-APP_BUNDLE_ID = com.tvtracker.$(tr '[:upper:]' '[:lower:]' <<<"$team").dev
+APP_BUNDLE_ID = $bundle
 API_HOST = $host
+PUSH = $push
 EOF
 
 echo "Done. The app will use https://$host."
+if [[ $push == YES ]]; then
+  echo "For the server: APNS_TEAM_ID is $team and APNS_TOPIC is $bundle."
+fi

@@ -194,9 +194,9 @@ queries as the web. Rules:
   changed and returns that (`changedShow` and `changedMovie` do it for those pages). Use `PUT` or `DELETE` where sending it twice is harmless.
 - `Session.client` (`"web"` or `"ios"`) is a label. Nothing may depend on it.
 
-Notifications, in short: a daily run for the iPhone app, server half only
+Notifications, in short: a daily run for the iPhone app
 (`docs/technical-design-ios.md`, section 3). Off until the four `APNS_*`
-variables are set, and nothing calls it yet. The website's notification switch is
+variables are set, nothing calls it yet, and the app hides it unless `PUSH` is `YES`. The website's notification switch is
 the same `Settings.notifyEnabled`. Rules:
 
 - What is new is `getNewEpisodes` and `getNewMovies` in `queries.ts`; sending

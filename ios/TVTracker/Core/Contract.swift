@@ -43,6 +43,26 @@ struct SettingsResponse: Decodable, Sendable {
     let providerIds: [Int]
 }
 
+/// What an account is notified about, and when.
+struct NotificationSettingsResponse: Decodable, Equatable, Sendable {
+    /// The master switch.
+    var enabled: Bool
+    var episodes: Bool
+    /// Digital releases, in the account's country.
+    var movies: Bool
+    var premieresOnly: Bool
+    /// Shows on the watchlist too, not only the ones being watched.
+    var watchlist: Bool
+    /// 0 to 23, in `timeZone`.
+    var hour: Int
+    /// Nil until a phone has sent one: nothing is sent until then.
+    let timeZone: String?
+}
+
+struct TestNotificationResponse: Decodable, Sendable {
+    let sent: Int
+}
+
 /// What can be picked in settings. Either half can be missing when TMDB is down.
 struct SettingsOptionsResponse: Decodable, Sendable {
     let countries: [Country]?
@@ -586,5 +606,25 @@ extension JSONDecoder {
 extension ParseStrategy where Self == Date.ISO8601FormatStyle {
     static var iso8601WithMilliseconds: Self {
         Date.ISO8601FormatStyle(includingFractionalSeconds: true)
+    }
+}
+
+/// The part of the notification settings that is chosen. The time zone is the
+/// phone's.
+struct NotificationChoices: Encodable {
+    let enabled: Bool
+    let episodes: Bool
+    let movies: Bool
+    let premieresOnly: Bool
+    let watchlist: Bool
+    let hour: Int
+
+    init(_ settings: NotificationSettingsResponse) {
+        enabled = settings.enabled
+        episodes = settings.episodes
+        movies = settings.movies
+        premieresOnly = settings.premieresOnly
+        watchlist = settings.watchlist
+        hour = settings.hour
     }
 }
