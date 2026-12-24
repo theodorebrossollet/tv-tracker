@@ -33,5 +33,6 @@ extension Font {
     static let hero = Font.custom("InterTight-ExtraBold", size: 42, relativeTo: .largeTitle)
     static let screenTitle = Font.custom("InterTight-Bold", size: 30, relativeTo: .largeTitle)
     static let episodeTitle = Font.custom("InterTight-Bold", size: 24, relativeTo: .title)
+    static let statNumber = Font.custom("InterTight-Bold", size: 21, relativeTo: .title3)
     static let sectionTitle = Font.custom("InterTight-Bold", size: 19, relativeTo: .title3)
 }

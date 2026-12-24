@@ -116,17 +116,8 @@ extension ServerTests {
         }
 
         private func body(_ request: URLRequest?) throws -> [String: AnyHashable] {
-            // URLSession hands a protocol the body as a stream.
-            var data = request?.httpBody ?? Data()
-            if data.isEmpty, let stream = request?.httpBodyStream {
-                stream.open()
-                var buffer = [UInt8](repeating: 0, count: 1024)
-                while case let count = stream.read(&buffer, maxLength: 1024), count > 0 {
-                    data.append(contentsOf: buffer.prefix(count))
-                }
-            }
             return try #require(
-                try JSONSerialization.jsonObject(with: data) as? [String: AnyHashable])
+                try JSONSerialization.jsonObject(with: request?.bodyData ?? Data()) as? [String: AnyHashable])
         }
 
         // MARK: Putting titles on

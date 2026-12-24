@@ -70,6 +70,14 @@ final class ScreenStore<Screen: Decodable & Sendable> {
         loadedAt = nil
     }
 
+    /// What it shows has changed on the server: asks again the next time it comes
+    /// on screen, however soon that is.
+    func expire() {
+        updates += 1
+        loadedAt = nil
+        session.cache.expire(copy)
+    }
+
     /// Puts what a write returned into the screen. An answer already on its way
     /// may predate the write, so it is dropped and asked for again. The saved
     /// copy predates it too.
